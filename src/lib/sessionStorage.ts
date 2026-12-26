@@ -1,0 +1,157 @@
+import {
+  DEFAULT_PROTECTION_RULES,
+  type FileExtension,
+  type ProtectionRules,
+  type TransformMode,
+} from '../conversion/types';
+
+export const SESSION_STORAGE_KEY = 'mctext-session-v1';
+export const SESSION_STORAGE_VERSION = 1;
+
+export const VALID_EXTENSIONS: readonly FileExtension[] = ['.json', '.yml', '.yaml', '.properties'];
+export const VALID_MODES: readonly TransformMode[] = [
+  'smallCaps',
+  'uppercase',
+  'lowercase',
+  'titleCase',
+];
+export const VALID_FONT_SIZES: readonly number[] = [12, 13, 14, 15, 16, 18, 20];
+
+export interface PersistedSessionState {
+  version: typeof SESSION_STORAGE_VERSION;
+  input: string;
+  output: string;
+  extension: FileExtension;
+  autoConvert: boolean;
+  wrapText: boolean;
+  fontSize: number;
+  rules: ProtectionRules;
+  mode: TransformMode;
+  importedFilename: string | null;
+}
+
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+function getDefaultSessionStorage(): StorageLike | null {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      return window.sessionStorage;
+    }
+  } catch {
+    // Accessing sessionStorage can throw in restricted browser contexts.
+  }
+  return null;
+}
+
+function sanitizeRules(raw: unknown): ProtectionRules {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...DEFAULT_PROTECTION_RULES };
+  }
+  const obj = raw as Record<string, unknown>;
+  return {
+    colorCodes:
+      typeof obj.colorCodes === 'boolean' ? obj.colorCodes : DEFAULT_PROTECTION_RULES.colorCodes,
+    angleBrackets:
+      typeof obj.angleBrackets === 'boolean'
+        ? obj.angleBrackets
+        : DEFAULT_PROTECTION_RULES.angleBrackets,
+    curlyBraces:
+      typeof obj.curlyBraces === 'boolean'
+        ? obj.curlyBraces
+        : DEFAULT_PROTECTION_RULES.curlyBraces,
+    percentPlaceholders:
+      typeof obj.percentPlaceholders === 'boolean'
+        ? obj.percentPlaceholders
+        : DEFAULT_PROTECTION_RULES.percentPlaceholders,
+    squareBrackets:
+      typeof obj.squareBrackets === 'boolean'
+        ? obj.squareBrackets
+        : DEFAULT_PROTECTION_RULES.squareBrackets,
+    hexColors:
+      typeof obj.hexColors === 'boolean' ? obj.hexColors : DEFAULT_PROTECTION_RULES.hexColors,
+  };
+}
+
+/**
+ * Safely loads and validates persisted session state from sessionStorage.
+ * Returns null if storage is unavailable, empty, malformed, or uses an outdated schema version.
+ */
+export function loadSessionState(storage?: StorageLike | null): PersistedSessionState | null {
+  const target = storage === undefined ? getDefaultSessionStorage() : storage;
+  if (!target) return null;
+
+  try {
+    const raw = target.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null;
+    }
+
+    const data = parsed as Record<string, unknown>;
+    if (data.version !== SESSION_STORAGE_VERSION) {
+      return null;
+    }
+
+    const extension: FileExtension =
+      typeof data.extension === 'string' &&
+      VALID_EXTENSIONS.includes(data.extension as FileExtension)
+        ? (data.extension as FileExtension)
+        : '.yml';
+
+    const mode: TransformMode =
+      typeof data.mode === 'string' && VALID_MODES.includes(data.mode as TransformMode)
+        ? (data.mode as TransformMode)
+        : 'smallCaps';
+
+    const fontSize: number =
+      typeof data.fontSize === 'number' && VALID_FONT_SIZES.includes(data.fontSize)
+        ? data.fontSize
+        : 13;
+
+    return {
+      version: SESSION_STORAGE_VERSION,
+      input: typeof data.input === 'string' ? data.input : '',
+      output: typeof data.output === 'string' ? data.output : '',
+      extension,
+      autoConvert: typeof data.autoConvert === 'boolean' ? data.autoConvert : true,
+      wrapText: typeof data.wrapText === 'boolean' ? data.wrapText : false,
+      fontSize,
+      rules: sanitizeRules(data.rules),
+      mode,
+      importedFilename:
+        typeof data.importedFilename === 'string' && data.importedFilename.length > 0
+          ? data.importedFilename
+          : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Safely writes session state to sessionStorage without throwing on quota or privacy errors.
+ */
+export function saveSessionState(
+  state: Omit<PersistedSessionState, 'version'>,
+  storage?: StorageLike | null
+): boolean {
+  const target = storage === undefined ? getDefaultSessionStorage() : storage;
+  if (!target) return false;
+
+  try {
+    const payload: PersistedSessionState = {
+      version: SESSION_STORAGE_VERSION,
+      ...state,
+    };
+    target.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
+}

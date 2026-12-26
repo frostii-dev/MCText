@@ -1,0 +1,6 @@
+{
+  "name": "MC Config Converter",
+  "description": "Side-by-side Minecraft server configuration text conversion editor that safely protects color codes, placeholders, hex colors, keys, and non-string values.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

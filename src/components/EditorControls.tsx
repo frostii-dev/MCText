@@ -1,0 +1,99 @@
+import { RefreshCw, WrapText } from 'lucide-react';
+import { Button } from './ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from './ui/select';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
+
+const FONT_SIZE_OPTIONS = [12, 13, 14, 15, 16, 18, 20];
+
+interface EditorControlsProps {
+  autoConvert: boolean;
+  onAutoConvertChange: (value: boolean) => void;
+  wrapText: boolean;
+  onWrapTextChange: (value: boolean) => void;
+  fontSize: number;
+  onFontSizeChange: (size: number) => void;
+}
+
+export function EditorControls({
+  autoConvert,
+  onAutoConvertChange,
+  wrapText,
+  onWrapTextChange,
+  fontSize,
+  onFontSizeChange,
+}: EditorControlsProps) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant={autoConvert ? 'secondary' : 'outline'}
+            size="default"
+            aria-pressed={autoConvert}
+            onClick={() => onAutoConvertChange(!autoConvert)}
+            className={
+              autoConvert
+                ? 'border-lime-400/40 bg-lime-400/15 text-lime-300 hover:bg-lime-400/20 hover:border-lime-400/55 active:bg-lime-400/25'
+                : 'text-gray-400 hover:text-gray-100'
+            }
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Auto Convert</span>
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>
+          {autoConvert
+            ? 'Automatically reconverts after changes (debounced).'
+            : 'Auto Convert is off. Click Convert to update output.'}
+        </TooltipContent>
+      </Tooltip>
+
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant={wrapText ? 'secondary' : 'outline'}
+            size="default"
+            aria-pressed={wrapText}
+            onClick={() => onWrapTextChange(!wrapText)}
+            className={
+              wrapText
+                ? 'border-gray-700 bg-gray-800 text-gray-100 hover:bg-gray-700/90'
+                : 'text-gray-400 hover:text-gray-100'
+            }
+          >
+            <WrapText className="h-3.5 w-3.5" />
+            <span>Wrap Text</span>
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Toggle word wrapping in both editors</TooltipContent>
+      </Tooltip>
+
+      <Select
+        value={String(fontSize)}
+        onValueChange={(next) => onFontSizeChange(Number(next))}
+      >
+        <SelectTrigger
+          aria-label="Editor Font Size"
+          className="w-[74px] tabular-nums"
+        >
+          <SelectValue>{fontSize}px</SelectValue>
+        </SelectTrigger>
+        <SelectContent align="end" className="min-w-[4.75rem]">
+          {FONT_SIZE_OPTIONS.map((size) => (
+            <SelectItem key={size} value={String(size)} className="tabular-nums">
+              {size}px
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
