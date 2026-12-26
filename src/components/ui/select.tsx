@@ -13,7 +13,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      'flex h-8 items-center justify-between gap-2 whitespace-nowrap shrink-0 rounded-md border border-gray-800 bg-gray-800/80 px-2.5 py-1.5 text-xs font-medium text-gray-100 transition-all duration-150 hover:bg-gray-800 hover:border-gray-700 focus:outline-none focus:ring-2 focus:ring-lime-400 focus:ring-offset-1 focus:ring-offset-gray-950 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer',
+      'flex h-8 items-center justify-between gap-2 whitespace-nowrap shrink-0 rounded-md border border-zinc-800 bg-zinc-800/80 px-2.5 py-1.5 text-xs font-medium text-zinc-100 transition-all duration-150 hover:bg-zinc-800 hover:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-lime-400 focus:ring-offset-1 focus:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer',
       className
     )}
     {...props}
@@ -36,7 +36,7 @@ const SelectContent = React.forwardRef<
       position={position}
       sideOffset={5}
       className={cn(
-        'mctext-popover relative z-50 min-w-[6.5rem] overflow-hidden rounded-md border border-gray-800 bg-gray-900 text-gray-100 shadow-2xl shadow-black/50',
+        'mctext-popover relative z-50 min-w-[6.5rem] overflow-hidden rounded-md border border-zinc-800 bg-zinc-900 text-zinc-100 shadow-2xl shadow-black/50',
         className
       )}
       {...props}

@@ -32,6 +32,7 @@ export default function App() {
     output,
     extension,
     setExtension,
+    format,
     importedFilename,
     rules,
     toggleRule,
@@ -164,7 +165,7 @@ export default function App() {
   const handleImportFile = useCallback(
     async (file: File) => {
       if (!isSupportedUploadFile(file)) {
-        toast.error('Unsupported file type. Choose a .json, .yaml, .yml, or .properties file.');
+        toast.error('Unsupported file type. Choose a .json, .yaml, or .properties file.');
         return;
       }
       try {
@@ -193,11 +194,11 @@ export default function App() {
     toast.success('Cleared both editors.');
   };
 
-  const language = getMonacoLanguage(extension);
+  const language = getMonacoLanguage(format);
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="flex h-dvh w-full flex-col overflow-hidden bg-gray-950 text-gray-100">
+      <div className="flex h-dvh w-full flex-col overflow-hidden bg-zinc-950 text-zinc-100">
         <Toolbar
           extension={extension}
           onExtensionChange={setExtension}
@@ -222,7 +223,7 @@ export default function App() {
           onRequestClear={() => setClearDialogOpen(true)}
         />
 
-        <main className="flex min-h-0 flex-1 flex-col divide-y divide-gray-800 lg:flex-row lg:divide-x lg:divide-y-0">
+        <main className="flex min-h-0 flex-1 flex-col divide-y divide-zinc-800 lg:flex-row lg:divide-x lg:divide-y-0">
           <EditorPanel
             variant="input"
             value={input}
@@ -261,7 +262,7 @@ export default function App() {
         <input
           ref={fileInputRef}
           type="file"
-          accept=".json,.yml,.yaml,.properties"
+          accept=".json,.yaml,.properties"
           className="hidden"
           onChange={handleFileInputChange}
           aria-label="Import configuration file"

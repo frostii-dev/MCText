@@ -110,7 +110,7 @@ test('Malformed JSON, outdated schema version, removed .ini extension, and throw
   });
   const sanitized = loadSessionState(legacyExt);
   assert.ok(sanitized);
-  assert.equal(sanitized.extension, '.yml');
+  assert.equal(sanitized.extension, '.yaml');
   assert.equal(sanitized.fontSize, 13);
   assert.equal(sanitized.rules.colorCodes, false);
   assert.equal(sanitized.rules.angleBrackets, true);
@@ -133,7 +133,7 @@ test('Malformed JSON, outdated schema version, removed .ini extension, and throw
       {
         input: 'x',
         output: 'x',
-        extension: '.yml',
+        extension: '.yaml',
         autoConvert: true,
         wrapText: false,
         fontSize: 13,

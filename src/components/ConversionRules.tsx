@@ -46,7 +46,7 @@ export function ConversionRules({
         >
           <ShieldCheck className="h-3.5 w-3.5 text-lime-400" />
           <span>Conversion Rules</span>
-          <span className="text-[11px] font-normal text-gray-400 tabular-nums">
+          <span className="text-[11px] font-normal text-zinc-400 tabular-nums">
             {enabledCount}/{totalCount}
           </span>
         </Button>
@@ -60,7 +60,7 @@ export function ConversionRules({
           <DropdownMenuLabel className="px-1 py-0.5 text-[11px] font-semibold text-muted-foreground">
             Transform mode
           </DropdownMenuLabel>
-          <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-md bg-gray-950 p-1 border border-gray-800">
+          <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-md bg-zinc-950 p-1 border border-zinc-800">
             {TRANSFORM_MODES.map((item) => {
               const active = item.value === mode;
               return (
@@ -71,7 +71,7 @@ export function ConversionRules({
                   className={`flex items-center justify-between rounded px-2 py-1.5 text-left text-xs transition-all duration-150 active:scale-[0.98] cursor-pointer ${
                     active
                       ? 'bg-lime-400/15 text-lime-300 font-medium border border-lime-400/30'
-                      : 'text-gray-400 border border-transparent hover:bg-gray-800/80 hover:text-gray-100'
+                      : 'text-zinc-400 border border-transparent hover:bg-zinc-800/80 hover:text-zinc-100'
                   }`}
                 >
                   <span className="whitespace-nowrap">{item.label}</span>
@@ -95,13 +95,13 @@ export function ConversionRules({
             >
               Enable All
             </button>
-            <span className="text-gray-700" aria-hidden="true">
+            <span className="text-zinc-700" aria-hidden="true">
               ·
             </span>
             <button
               type="button"
               onClick={onDisableAll}
-              className="text-gray-400 hover:text-gray-100 transition-colors duration-150 cursor-pointer whitespace-nowrap"
+              className="text-zinc-400 hover:text-zinc-100 transition-colors duration-150 cursor-pointer whitespace-nowrap"
             >
               Disable All
             </button>
@@ -115,18 +115,18 @@ export function ConversionRules({
             return (
               <div
                 key={rule.key}
-                className="flex items-start justify-between gap-3 rounded-md px-2 py-2 transition-colors duration-150 hover:bg-gray-800/60"
+                className="flex items-start justify-between gap-3 rounded-md px-2 py-2 transition-colors duration-150 hover:bg-zinc-800/60"
               >
                 <label htmlFor={switchId} className="min-w-0 flex-1 cursor-pointer select-none">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-medium text-gray-100">{rule.label}</span>
+                    <span className="text-xs font-medium text-zinc-100">{rule.label}</span>
                     {rule.syntax && (
-                      <span className="font-mono text-[10px] text-gray-400">
+                      <span className="font-mono text-[10px] text-zinc-400">
                         {rule.syntax}
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 text-[11px] leading-snug text-gray-400">
+                  <p className="mt-0.5 text-[11px] leading-snug text-zinc-400">
                     {rule.description}
                   </p>
                 </label>

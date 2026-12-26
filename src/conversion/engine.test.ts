@@ -2,19 +2,23 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   DEFAULT_PROTECTION_RULES,
+  convertByFormat,
   convertConfig,
   convertJson,
   convertProperties,
   convertProtectedText,
   convertYaml,
+  normalizeFormat,
   type FileExtension,
   type ProtectionRules,
 } from './engine';
 import {
   detectExtensionFromFilename,
+  detectFormatFromFilename,
   getDefaultFilename,
   getMonacoLanguage,
 } from '../lib/fileHandling';
+import { getSampleConfig } from '../lib/samples';
 
 const allOn: ProtectionRules = { ...DEFAULT_PROTECTION_RULES };
 
@@ -79,7 +83,7 @@ messages:
     - 42
     - false`;
 
-  const result = convertConfig(input, '.yml', { rules: allOn, mode: 'smallCaps' });
+  const result = convertConfig(input, '.yaml', { rules: allOn, mode: 'smallCaps' });
   assert.equal(result.ok, true);
   assert.equal(result.error, null);
 
@@ -99,10 +103,6 @@ messages:
   assert.match(result.output, /&aᴡᴇʟᴄᴏᴍᴇ <player> ᴛᴏ ᴛʜᴇ ꜱᴇʀᴠᴇʀ!/);
   assert.match(result.output, /ɢᴏᴏᴅʙʏᴇ \{username\}/);
   assert.match(result.output, /&eꜰɪʀꜱᴛ ᴛɪᴘ/);
-
-  // .yaml alias behaves identically
-  const yamlRes = convertConfig(input, '.yaml', { rules: allOn, mode: 'smallCaps' });
-  assert.equal(yamlRes.output, result.output);
 });
 
 test('Test 3 — Properties preserves keys, comments, escapes, continuations, and non-string literals', () => {
@@ -129,24 +129,35 @@ multi=First line \\
   assert.equal(getMonacoLanguage('.properties'), 'ini');
 });
 
-test('Test 3b — Unified .yaml/.yml behavior, download extensions, and .ini rejection', () => {
-  const sample = 'title: "Hello <player>"\ncount: 5\n';
-  const ymlRes = convertConfig(sample, '.yml', { rules: allOn, mode: 'smallCaps' });
-  const yamlRes = convertConfig(sample, '.yaml', { rules: allOn, mode: 'smallCaps' });
-  assert.deepEqual(ymlRes, yamlRes);
-  assert.equal(getMonacoLanguage('.yml'), 'yaml');
-  assert.equal(getMonacoLanguage('.yaml'), 'yaml');
-  assert.equal(getDefaultFilename('.yml', 'messages.yml'), 'messages.converted.yml');
+test('Test 3b — Single .yaml extension support and .yml/.ini rejection', () => {
+  // .yaml normalizes to 'yaml' and preserves extension for import/download
+  assert.equal(normalizeFormat('.yaml'), 'yaml');
+  assert.equal(detectFormatFromFilename('messages.yaml'), 'yaml');
+  assert.equal(detectFormatFromFilename('CONFIG.YAML'), 'yaml');
+  assert.equal(getSampleConfig('.yaml'), getSampleConfig('yaml'));
+  assert.equal(detectExtensionFromFilename('messages.yaml'), '.yaml');
   assert.equal(getDefaultFilename('.yaml', 'messages.yaml'), 'messages.converted.yaml');
 
-  const badYaml = 'broken: "unterminated';
-  assert.deepEqual(
-    convertConfig(badYaml, '.yml', { rules: allOn, mode: 'smallCaps' }),
-    convertConfig(badYaml, '.yaml', { rules: allOn, mode: 'smallCaps' })
-  );
+  // Shared conversion engine and Monaco language configuration
+  const sample = 'title: "Hello <player>"\ncount: 5\n';
+  const yamlRes = convertConfig(sample, '.yaml', { rules: allOn, mode: 'smallCaps' });
+  const directRes = convertByFormat(sample, 'yaml', { rules: allOn, mode: 'smallCaps' });
+  assert.deepEqual(yamlRes, directRes);
+  assert.equal(getMonacoLanguage('.yaml'), 'yaml');
 
-  // .ini must be rejected everywhere
+  // .yml and .ini must be rejected everywhere
+  assert.equal(normalizeFormat('.yml'), null);
+  assert.equal(detectExtensionFromFilename('messages.yml'), null);
+  assert.equal(detectFormatFromFilename('messages.yml'), null);
+  const ymlRes = convertConfig(sample, '.yml' as FileExtension, {
+    rules: allOn,
+    mode: 'smallCaps',
+  });
+  assert.equal(ymlRes.ok, false);
+  assert.match(ymlRes.error?.message ?? '', /Unsupported file extension/);
+
   assert.equal(detectExtensionFromFilename('config.ini'), null);
+  assert.equal(detectFormatFromFilename('config.ini'), null);
   assert.equal(detectExtensionFromFilename('notes.txt'), null);
   const iniRes = convertConfig('key=value', '.ini' as FileExtension, {
     rules: allOn,

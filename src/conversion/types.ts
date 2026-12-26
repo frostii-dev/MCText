@@ -1,4 +1,8 @@
-export type FileExtension = '.json' | '.yml' | '.yaml' | '.properties';
+export type FileExtension = '.json' | '.yaml' | '.properties';
+
+export type ConfigFormat = 'json' | 'yaml' | 'properties';
+
+export type MonacoLanguage = 'json' | 'yaml' | 'ini';
 
 export type TransformMode =
   | 'smallCaps'
@@ -143,19 +147,52 @@ export const EMPTY_STATS: ConversionStats = {
   protectedTokens: 0,
 };
 
+export const FORMAT_MONACO_LANGUAGE: Record<ConfigFormat, MonacoLanguage> = {
+  json: 'json',
+  yaml: 'yaml',
+  properties: 'ini',
+};
+
+const EXTENSION_TO_FORMAT: Record<FileExtension, ConfigFormat> = {
+  '.json': 'json',
+  '.yaml': 'yaml',
+  '.properties': 'properties',
+};
+
+/**
+ * Normalizes a supported file extension to its canonical internal format identifier.
+ */
+export function normalizeFormat(extension: string): ConfigFormat | null {
+  const normalized = extension.trim().toLowerCase() as FileExtension;
+  return EXTENSION_TO_FORMAT[normalized] ?? null;
+}
+
 export const FILE_EXTENSION_OPTIONS: Array<{
   value: FileExtension;
   label: string;
-  language: 'json' | 'yaml' | 'ini';
+  format: ConfigFormat;
+  language: MonacoLanguage;
   defaultFilename: string;
 }> = [
-  { value: '.json', label: '.json', language: 'json', defaultFilename: 'config.converted.json' },
-  { value: '.yml', label: '.yml', language: 'yaml', defaultFilename: 'config.converted.yml' },
-  { value: '.yaml', label: '.yaml', language: 'yaml', defaultFilename: 'config.converted.yaml' },
+  {
+    value: '.json',
+    label: '.json',
+    format: 'json',
+    language: FORMAT_MONACO_LANGUAGE.json,
+    defaultFilename: 'config.converted.json',
+  },
+  {
+    value: '.yaml',
+    label: '.yaml',
+    format: 'yaml',
+    language: FORMAT_MONACO_LANGUAGE.yaml,
+    defaultFilename: 'config.converted.yaml',
+  },
   {
     value: '.properties',
     label: '.properties',
-    language: 'ini',
+    format: 'properties',
+    language: FORMAT_MONACO_LANGUAGE.properties,
     defaultFilename: 'server.converted.properties',
   },
 ];

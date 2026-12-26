@@ -1,6 +1,7 @@
-import type { FileExtension } from '../conversion/types';
+import { normalizeFormat, type ConfigFormat } from '../conversion/types';
 
-const YAML_SAMPLE = `# Minecraft Server Messages Configuration
+export const FORMAT_SAMPLES: Record<ConfigFormat, string> = {
+  yaml: `# Minecraft Server Messages Configuration
 server-name: "Emerald Realms"
 enabled: true
 max-players: 200
@@ -19,12 +20,8 @@ messages:
     - "&eType <command> to claim your daily reward!"
     - 42
     - false
-`;
-
-export const SAMPLE_CONFIGS: Record<FileExtension, string> = {
-  '.yml': YAML_SAMPLE,
-  '.yaml': YAML_SAMPLE,
-  '.json': `{
+`,
+  json: `{
   "display-name": "&aWelcome <player> to Emerald Realms",
   "enabled": true,
   "max-players": 100,
@@ -43,7 +40,7 @@ export const SAMPLE_CONFIGS: Record<FileExtension, string> = {
   ]
 }
 `,
-  '.properties': `# Minecraft server.properties
+  properties: `# Minecraft server.properties
 motd=&aWelcome &l<player> &rto Emerald Realms!\\nVisit #FFFFFF for rules
 server-name=Survival Network
 gamemode=survival
@@ -56,3 +53,13 @@ custom-tag=[Server] {username} balance is %vault_eco_balance%
 accent-color=0x00FF00
 `,
 };
+
+export function getSampleConfig(formatOrExtension: ConfigFormat | string): string {
+  const format =
+    formatOrExtension === 'json' ||
+    formatOrExtension === 'yaml' ||
+    formatOrExtension === 'properties'
+      ? formatOrExtension
+      : normalizeFormat(formatOrExtension);
+  return FORMAT_SAMPLES[format ?? 'yaml'];
+}

@@ -119,7 +119,7 @@ export function EditorPanel({
     <section
       aria-label={isInput ? 'Original Input Editor' : 'Converted Output Editor'}
       className={`relative flex min-h-[280px] flex-1 flex-col overflow-hidden transition-colors duration-150 ${
-        isInput ? 'mctext-input-editor bg-gray-950' : 'mctext-output-editor bg-[#070b14]'
+        isInput ? 'mctext-input-editor bg-zinc-950' : 'mctext-output-editor bg-[#0e0e11]'
       }`}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
@@ -135,42 +135,42 @@ export function EditorPanel({
               ? 'bg-lime-400 opacity-100'
               : 'bg-lime-400 opacity-0'
             : isFocused
-              ? 'bg-gray-600 opacity-100'
-              : 'bg-gray-600 opacity-0'
+              ? 'bg-zinc-600 opacity-100'
+              : 'bg-zinc-600 opacity-0'
         }`}
       />
 
       {/* Panel Header */}
       <div
-        className={`flex h-9 shrink-0 items-center justify-between gap-2 border-b border-gray-800 px-3 transition-colors duration-150 ${
-          isInput ? 'bg-gray-900' : 'bg-gray-900/75'
+        className={`flex h-9 shrink-0 items-center justify-between gap-2 border-b border-zinc-800 px-3 transition-colors duration-150 ${
+          isInput ? 'bg-zinc-900' : 'bg-zinc-900/75'
         }`}
       >
         <div className="flex min-w-0 items-center gap-2 text-xs">
           {isInput ? (
             <FileText
               className={`h-3.5 w-3.5 shrink-0 transition-colors duration-150 ${
-                isFocused ? 'text-lime-400' : 'text-gray-400'
+                isFocused ? 'text-lime-400' : 'text-zinc-400'
               }`}
             />
           ) : (
-            <Lock className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+            <Lock className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
           )}
-          <span className="font-medium text-gray-100 whitespace-nowrap">
+          <span className="font-medium text-zinc-100 whitespace-nowrap">
             {isInput ? 'Original Input' : 'Converted Output'}
           </span>
-          <span className="text-gray-700" aria-hidden="true">
+          <span className="text-zinc-700" aria-hidden="true">
             ·
           </span>
-          <span className="truncate font-mono text-[11px] text-gray-400">
+          <span className="truncate font-mono text-[11px] text-zinc-400">
             {isInput ? (importedFilename ? importedFilename : extension) : 'Read-only'}
           </span>
           {!isInput && (
             <>
-              <span className="hidden text-gray-700 sm:inline" aria-hidden="true">
+              <span className="hidden text-zinc-700 sm:inline" aria-hidden="true">
                 ·
               </span>
-              <span className="hidden text-[11px] text-gray-400 sm:inline whitespace-nowrap">
+              <span className="hidden text-[11px] text-zinc-400 sm:inline whitespace-nowrap">
                 {activeModeLabel}
               </span>
             </>
@@ -184,7 +184,7 @@ export function EditorPanel({
                 <button
                   type="button"
                   onClick={onLoadSample}
-                  className="text-[11px] text-gray-400 hover:text-lime-300 transition-colors duration-150 whitespace-nowrap cursor-pointer"
+                  className="text-[11px] text-zinc-400 hover:text-lime-300 transition-colors duration-150 whitespace-nowrap cursor-pointer"
                 >
                   Load Sample
                 </button>
@@ -195,7 +195,7 @@ export function EditorPanel({
                   variant="ghost"
                   size="sm"
                   onClick={onImportClick}
-                  className="h-6 px-2 text-[11px] text-gray-200 hover:bg-gray-800 hover:text-lime-300"
+                  className="h-6 px-2 text-[11px] text-zinc-200 hover:bg-zinc-800 hover:text-lime-300"
                 >
                   <Upload className="h-3 w-3" />
                   <span>Import</span>
@@ -205,7 +205,7 @@ export function EditorPanel({
           ) : (
             <>
               {stats && stats.stringsScanned > 0 && !error && (
-                <span className="hidden text-[11px] text-gray-400 tabular-nums md:inline whitespace-nowrap">
+                <span className="hidden text-[11px] text-zinc-400 tabular-nums md:inline whitespace-nowrap">
                   {stats.stringsConverted} converted · {stats.protectedTokens} protected
                 </span>
               )}
@@ -229,7 +229,7 @@ export function EditorPanel({
                       className={`inline-flex h-6 w-6 items-center justify-center rounded transition-all duration-150 active:scale-95 cursor-pointer ${
                         syncScroll
                           ? 'bg-lime-400/15 text-lime-400 hover:bg-lime-400/25'
-                          : 'text-gray-400 hover:bg-gray-800 hover:text-gray-100'
+                          : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100'
                       }`}
                     >
                       {syncScroll ? (
@@ -318,19 +318,19 @@ export function EditorPanel({
           <div
             role="alert"
             data-testid="parse-error-box"
-            className="mctext-fade-enter absolute inset-0 z-10 flex items-center justify-center bg-[#070b14] p-6"
+            className="mctext-fade-enter absolute inset-0 z-10 flex items-center justify-center bg-[#0e0e11] p-6"
           >
-            <div className="w-full max-w-md rounded-lg border border-gray-800 bg-gray-900 p-6 text-center shadow-2xl shadow-black/50">
+            <div className="w-full max-w-md rounded-lg border border-zinc-800 bg-zinc-900 p-6 text-center shadow-2xl shadow-black/50">
               <div className="mx-auto mb-3.5 flex h-10 w-10 items-center justify-center rounded-full border border-red-500/25 bg-red-500/10">
                 <AlertCircle className="h-5 w-5 text-red-400" />
               </div>
-              <h2 className="text-sm font-semibold tracking-tight text-gray-100">
+              <h2 className="text-sm font-semibold tracking-tight text-zinc-100">
                 Unable to Parse File
               </h2>
               <p className="mt-2 break-words font-mono text-xs leading-relaxed text-red-300">
                 {error.message}
               </p>
-              <p className="mt-3 text-[11px] leading-relaxed text-gray-400">
+              <p className="mt-3 text-[11px] leading-relaxed text-zinc-400">
                 Your original input is preserved. Fix the syntax error to restore output.
               </p>
             </div>
@@ -339,18 +339,17 @@ export function EditorPanel({
 
         {/* Subtle empty state placeholder overlay on Input */}
         {isInput && value.length === 0 && (
-          <div className="mctext-fade-enter pointer-events-none absolute inset-x-0 top-12 left-14 pr-6 text-xs leading-relaxed text-gray-400/75">
+          <div className="mctext-fade-enter pointer-events-none absolute inset-x-0 top-12 left-14 pr-6 text-xs leading-relaxed text-zinc-400/75">
             Paste or type your Minecraft configuration file here, or drag and drop a{' '}
-            <span className="font-mono text-gray-300">.json</span>,{' '}
-            <span className="font-mono text-gray-300">.yaml</span>,{' '}
-            <span className="font-mono text-gray-300">.yml</span>, or{' '}
-            <span className="font-mono text-gray-300">.properties</span> file.
+            <span className="font-mono text-zinc-300">.json</span>,{' '}
+            <span className="font-mono text-zinc-300">.yaml</span>, or{' '}
+            <span className="font-mono text-zinc-300">.properties</span> file.
           </div>
         )}
 
         {/* Subtle empty state hint on Output */}
         {!isInput && value.length === 0 && !error && (
-          <div className="mctext-fade-enter pointer-events-none absolute inset-x-0 top-12 left-14 pr-6 text-xs leading-relaxed text-gray-500">
+          <div className="mctext-fade-enter pointer-events-none absolute inset-x-0 top-12 left-14 pr-6 text-xs leading-relaxed text-zinc-500">
             Converted configuration output will appear here. Keys, comments, color codes,
             placeholders, and non-string values stay untouched.
           </div>
@@ -358,11 +357,11 @@ export function EditorPanel({
 
         {/* Drag-and-drop overlay on Input */}
         {isInput && isDragging && (
-          <div className="mctext-fade-enter pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-lime-400 bg-gray-950/90 text-center backdrop-blur-[1px]">
+          <div className="mctext-fade-enter pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-lime-400 bg-zinc-950/90 text-center backdrop-blur-[1px]">
             <Upload className="h-6 w-6 text-lime-400" />
-            <p className="text-sm font-medium text-gray-100">Drop configuration file to import</p>
-            <p className="text-xs text-gray-400">
-              Supports .json, .yaml, .yml, and .properties
+            <p className="text-sm font-medium text-zinc-100">Drop configuration file to import</p>
+            <p className="text-xs text-zinc-400">
+              Supports .json, .yaml, and .properties
             </p>
           </div>
         )}
@@ -370,8 +369,8 @@ export function EditorPanel({
 
       {/* Minimal quiet footer line count (real data only) */}
       <div
-        className={`flex h-6 shrink-0 items-center justify-between border-t border-gray-800 px-3 text-[11px] text-gray-400 tabular-nums ${
-          isInput ? 'bg-gray-900' : 'bg-gray-900/75'
+        className={`flex h-6 shrink-0 items-center justify-between border-t border-zinc-800 px-3 text-[11px] text-zinc-400 tabular-nums ${
+          isInput ? 'bg-zinc-900' : 'bg-zinc-900/75'
         }`}
       >
         <span className="font-mono">{language.toUpperCase()}</span>

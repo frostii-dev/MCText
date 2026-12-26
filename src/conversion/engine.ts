@@ -1,27 +1,33 @@
 import { convertJson } from './json';
 import { convertProperties } from './properties';
-import { EMPTY_STATS, type ConversionOptions, type ConversionResult, type FileExtension } from './types';
+import {
+  EMPTY_STATS,
+  normalizeFormat,
+  type ConfigFormat,
+  type ConversionOptions,
+  type ConversionResult,
+  type FileExtension,
+} from './types';
 import { convertYaml } from './yaml';
 
-export function convertConfig(
+export function convertByFormat(
   input: string,
-  extension: FileExtension,
+  format: ConfigFormat,
   options: ConversionOptions
 ): ConversionResult {
   try {
-    switch (extension) {
-      case '.json':
+    switch (format) {
+      case 'json':
         return convertJson(input, options);
-      case '.yml':
-      case '.yaml':
+      case 'yaml':
         return convertYaml(input, options);
-      case '.properties':
+      case 'properties':
         return convertProperties(input, options);
       default:
         return {
           ok: false,
           output: '',
-          error: { message: `Unsupported file extension: ${String(extension)}` },
+          error: { message: `Unsupported configuration format: ${String(format)}` },
           stats: { ...EMPTY_STATS },
         };
     }
@@ -35,6 +41,23 @@ export function convertConfig(
       stats: { ...EMPTY_STATS },
     };
   }
+}
+
+export function convertConfig(
+  input: string,
+  extension: FileExtension,
+  options: ConversionOptions
+): ConversionResult {
+  const format = normalizeFormat(extension);
+  if (!format) {
+    return {
+      ok: false,
+      output: '',
+      error: { message: `Unsupported file extension: ${String(extension)}` },
+      stats: { ...EMPTY_STATS },
+    };
+  }
+  return convertByFormat(input, format, options);
 }
 
 export { convertJson } from './json';

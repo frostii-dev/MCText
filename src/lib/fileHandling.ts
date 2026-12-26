@@ -1,8 +1,20 @@
-import { FILE_EXTENSION_OPTIONS, type FileExtension } from '../conversion/types';
+import {
+  FILE_EXTENSION_OPTIONS,
+  FORMAT_MONACO_LANGUAGE,
+  normalizeFormat,
+  type ConfigFormat,
+  type FileExtension,
+  type MonacoLanguage,
+} from '../conversion/types';
 
-export function getMonacoLanguage(extension: FileExtension): 'json' | 'yaml' | 'ini' {
-  const match = FILE_EXTENSION_OPTIONS.find((item) => item.value === extension);
-  return match ? match.language : 'yaml';
+export function getMonacoLanguage(extensionOrFormat: FileExtension | ConfigFormat): MonacoLanguage {
+  const format =
+    extensionOrFormat === 'json' ||
+    extensionOrFormat === 'yaml' ||
+    extensionOrFormat === 'properties'
+      ? extensionOrFormat
+      : normalizeFormat(extensionOrFormat);
+  return format ? FORMAT_MONACO_LANGUAGE[format] : 'yaml';
 }
 
 export function getDefaultFilename(extension: FileExtension, importedName?: string | null): string {
@@ -14,13 +26,23 @@ export function getDefaultFilename(extension: FileExtension, importedName?: stri
   return match ? match.defaultFilename : `config.converted${extension}`;
 }
 
+/**
+ * Returns the supported file extension (.json, .yaml, or .properties) or null if unsupported.
+ */
 export function detectExtensionFromFilename(filename: string): FileExtension | null {
   const lower = filename.toLowerCase();
   if (lower.endsWith('.json')) return '.json';
-  if (lower.endsWith('.yml')) return '.yml';
   if (lower.endsWith('.yaml')) return '.yaml';
   if (lower.endsWith('.properties')) return '.properties';
   return null;
+}
+
+/**
+ * Detects the canonical internal format identifier from a supported filename.
+ */
+export function detectFormatFromFilename(filename: string): ConfigFormat | null {
+  const ext = detectExtensionFromFilename(filename);
+  return ext ? normalizeFormat(ext) : null;
 }
 
 export function detectExtensionFromContent(content: string): FileExtension | null {
@@ -40,8 +62,13 @@ export function detectExtensionFromContent(content: string): FileExtension | nul
   return null;
 }
 
+export function detectFormatFromContent(content: string): ConfigFormat | null {
+  const ext = detectExtensionFromContent(content);
+  return ext ? normalizeFormat(ext) : null;
+}
+
 export function isSupportedUploadFile(file: File): boolean {
-  return detectExtensionFromFilename(file.name) !== null;
+  return detectFormatFromFilename(file.name) !== null;
 }
 
 export function downloadTextFile(content: string, filename: string): void {

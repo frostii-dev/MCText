@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_PROTECTION_RULES,
   EMPTY_STATS,
-  convertConfig,
+  convertByFormat,
+  normalizeFormat,
+  type ConfigFormat,
   type ConversionError,
   type ConversionStats,
   type FileExtension,
@@ -10,7 +12,7 @@ import {
   type ProtectionRules,
   type TransformMode,
 } from '../conversion/engine';
-import { SAMPLE_CONFIGS } from '../lib/samples';
+import { getSampleConfig } from '../lib/samples';
 import {
   loadSessionState,
   saveSessionState,
@@ -34,11 +36,9 @@ interface InitialEditorState {
 function buildInitialState(): InitialEditorState {
   const saved = loadSessionState();
   if (saved) {
-    // When Auto Convert is enabled, derive output once synchronously on mount
-    // so restored output is guaranteed consistent with restored input & settings
-    // without triggering extra render/effect conversion loops.
+    const savedFormat = normalizeFormat(saved.extension) ?? 'yaml';
     if (saved.autoConvert) {
-      const result = convertConfig(saved.input, saved.extension, {
+      const result = convertByFormat(saved.input, savedFormat, {
         rules: saved.rules,
         mode: saved.mode,
       });
@@ -72,11 +72,12 @@ function buildInitialState(): InitialEditorState {
     };
   }
 
-  const defaultExt: FileExtension = '.yml';
+  const defaultExt: FileExtension = '.yaml';
+  const defaultFormat: ConfigFormat = 'yaml';
   const defaultRules: ProtectionRules = { ...DEFAULT_PROTECTION_RULES };
   const defaultMode: TransformMode = 'smallCaps';
-  const defaultInput = SAMPLE_CONFIGS[defaultExt];
-  const initialResult = convertConfig(defaultInput, defaultExt, {
+  const defaultInput = getSampleConfig(defaultFormat);
+  const initialResult = convertByFormat(defaultInput, defaultFormat, {
     rules: defaultRules,
     mode: defaultMode,
   });
@@ -104,6 +105,8 @@ export function useConversion() {
   const initial = initialRef.current;
 
   const [extension, setExtension] = useState<FileExtension>(initial.extension);
+  const format: ConfigFormat = useMemo(() => normalizeFormat(extension) ?? 'yaml', [extension]);
+
   const [input, setInput] = useState<string>(initial.input);
   const [output, setOutput] = useState<string>(initial.output);
   const [importedFilename, setImportedFilename] = useState<string | null>(
@@ -164,7 +167,7 @@ export function useConversion() {
     return () => window.clearTimeout(timer);
   }, [input, output, extension, autoConvert, wrapText, fontSize, rules, mode, importedFilename]);
 
-  // Flush the latest state immediately if the user refreshes/closes before debounce fires.
+  // Flush latest state immediately if the user refreshes/closes before debounce fires.
   useEffect(() => {
     const flush = () => {
       saveSessionState(latestSnapshotRef.current);
@@ -178,8 +181,8 @@ export function useConversion() {
   }, []);
 
   const executeConversion = useCallback(
-    (source: string, ext: FileExtension, activeRules: ProtectionRules, activeMode: TransformMode) => {
-      const result = convertConfig(source, ext, {
+    (source: string, targetFormat: ConfigFormat, activeRules: ProtectionRules, activeMode: TransformMode) => {
+      const result = convertByFormat(source, targetFormat, {
         rules: activeRules,
         mode: activeMode,
       });
@@ -200,10 +203,10 @@ export function useConversion() {
   );
 
   const runConversion = useCallback(() => {
-    return executeConversion(input, extension, rules, mode);
-  }, [executeConversion, input, extension, rules, mode]);
+    return executeConversion(input, format, rules, mode);
+  }, [executeConversion, input, format, rules, mode]);
 
-  // Debounced auto-convert whenever input, extension, rules, or mode change.
+  // Debounced auto-convert whenever input, canonical format, rules, or mode change.
   useEffect(() => {
     if (isFirstAutoRunRef.current) {
       isFirstAutoRunRef.current = false;
@@ -216,11 +219,11 @@ export function useConversion() {
     }
 
     const timer = window.setTimeout(() => {
-      executeConversion(input, extension, rules, mode);
+      executeConversion(input, format, rules, mode);
     }, 220);
 
     return () => window.clearTimeout(timer);
-  }, [input, extension, rules, mode, autoConvert, executeConversion]);
+  }, [input, format, rules, mode, autoConvert, executeConversion]);
 
   const toggleRule = useCallback((key: ProtectionRuleKey) => {
     setRules((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -249,7 +252,6 @@ export function useConversion() {
     setImportedFilename(null);
     setIsDirty(false);
 
-    // Persist cleared editors immediately so an immediate refresh stays cleared.
     saveSessionState({
       ...latestSnapshotRef.current,
       input: '',
@@ -260,12 +262,13 @@ export function useConversion() {
 
   const loadSampleForExtension = useCallback(
     (ext: FileExtension) => {
-      const sample = SAMPLE_CONFIGS[ext];
+      const targetFormat = normalizeFormat(ext) ?? 'yaml';
+      const sample = getSampleConfig(targetFormat);
       setExtension(ext);
       setInput(sample);
       setImportedFilename(null);
       if (autoConvert) {
-        executeConversion(sample, ext, rules, mode);
+        executeConversion(sample, targetFormat, rules, mode);
       } else {
         setIsDirty(true);
       }
@@ -276,18 +279,19 @@ export function useConversion() {
   const importContent = useCallback(
     (content: string, filename: string, detectedExt: FileExtension | null) => {
       const targetExt = detectedExt ?? extension;
+      const targetFormat = normalizeFormat(targetExt) ?? format;
       setInput(content);
       setImportedFilename(filename);
       if (detectedExt && detectedExt !== extension) {
         setExtension(detectedExt);
       }
       if (autoConvert) {
-        executeConversion(content, targetExt, rules, mode);
+        executeConversion(content, targetFormat, rules, mode);
       } else {
         setIsDirty(true);
       }
     },
-    [autoConvert, executeConversion, extension, rules, mode]
+    [autoConvert, executeConversion, extension, format, rules, mode]
   );
 
   return {
@@ -296,6 +300,7 @@ export function useConversion() {
     output,
     extension,
     setExtension,
+    format,
     importedFilename,
     rules,
     toggleRule,

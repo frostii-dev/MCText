@@ -59,7 +59,7 @@ export function Toolbar({
   onRequestClear,
 }: ToolbarProps) {
   return (
-    <header className="shrink-0 border-b border-gray-800 bg-gray-900 px-3 py-2">
+    <header className="shrink-0 border-b border-zinc-800 bg-zinc-900 px-3 py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* Left group: brand mark + primary actions + rules + extension */}
         <div className="flex flex-wrap items-center gap-1.5">
@@ -67,12 +67,12 @@ export function Toolbar({
             <div className="flex h-7 w-7 items-center justify-center rounded-md bg-lime-400/15 border border-lime-400/35 transition-colors duration-150 hover:bg-lime-400/20">
               <Braces className="h-3.5 w-3.5 text-lime-400" />
             </div>
-            <span className="text-sm font-semibold tracking-tight text-gray-100">
+            <span className="text-sm font-semibold tracking-tight text-zinc-100">
               MCText
             </span>
           </div>
 
-          <div className="hidden h-5 w-px bg-gray-800 sm:block mr-1" aria-hidden="true" />
+          <div className="hidden h-5 w-px bg-zinc-800 sm:block mr-1" aria-hidden="true" />
 
           <Tooltip>
             <TooltipTrigger asChild>
@@ -87,7 +87,7 @@ export function Toolbar({
                 <span>Convert</span>
                 {!autoConvert && isDirty && (
                   <span
-                    className="ml-0.5 text-[10px] font-bold text-gray-950"
+                    className="ml-0.5 text-[10px] font-bold text-zinc-950"
                     aria-label="Pending changes"
                   >
                     •
@@ -138,7 +138,7 @@ export function Toolbar({
                 onClick={onRequestClear}
                 disabled={!hasInput && !hasOutput}
                 aria-label="Clear"
-                className="text-gray-400 hover:text-red-300 hover:bg-red-950/50"
+                className="text-zinc-400 hover:text-red-300 hover:bg-red-950/50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>Clear</span>
@@ -147,7 +147,7 @@ export function Toolbar({
             <TooltipContent>Clear both editors</TooltipContent>
           </Tooltip>
 
-          <div className="hidden h-5 w-px bg-gray-800 lg:block mx-0.5" aria-hidden="true" />
+          <div className="hidden h-5 w-px bg-zinc-800 lg:block mx-0.5" aria-hidden="true" />
 
           <ConversionRules
             rules={rules}

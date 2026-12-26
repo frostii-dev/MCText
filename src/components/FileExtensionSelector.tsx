@@ -21,8 +21,8 @@ export function FileExtensionSelector({ value, onChange }: FileExtensionSelector
         className="w-[122px] font-mono text-xs"
       >
         <div className="flex items-center gap-1.5 truncate">
-          <FileCode2 className="h-3.5 w-3.5 text-gray-400 shrink-0" />
-          <SelectValue placeholder=".yml" />
+          <FileCode2 className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+          <SelectValue placeholder=".yaml" />
         </div>
       </SelectTrigger>
       <SelectContent>

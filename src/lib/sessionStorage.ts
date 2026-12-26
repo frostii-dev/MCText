@@ -1,5 +1,6 @@
 import {
   DEFAULT_PROTECTION_RULES,
+  FILE_EXTENSION_OPTIONS,
   type FileExtension,
   type ProtectionRules,
   type TransformMode,
@@ -8,7 +9,9 @@ import {
 export const SESSION_STORAGE_KEY = 'mctext-session-v1';
 export const SESSION_STORAGE_VERSION = 1;
 
-export const VALID_EXTENSIONS: readonly FileExtension[] = ['.json', '.yml', '.yaml', '.properties'];
+export const VALID_EXTENSIONS: readonly FileExtension[] = FILE_EXTENSION_OPTIONS.map(
+  (opt) => opt.value
+);
 export const VALID_MODES: readonly TransformMode[] = [
   'smallCaps',
   'uppercase',
@@ -102,7 +105,7 @@ export function loadSessionState(storage?: StorageLike | null): PersistedSession
       typeof data.extension === 'string' &&
       VALID_EXTENSIONS.includes(data.extension as FileExtension)
         ? (data.extension as FileExtension)
-        : '.yml';
+        : '.yaml';
 
     const mode: TransformMode =
       typeof data.mode === 'string' && VALID_MODES.includes(data.mode as TransformMode)

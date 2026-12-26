@@ -32,25 +32,25 @@
 
 :root,
 .dark {
-  /* Tailwind gray-950 / gray-900 / gray-800 / gray-100 / gray-400 + lime-400 accent */
-  --background: #030712;
-  --foreground: #f3f4f6;
-  --card: #111827;
-  --card-foreground: #f3f4f6;
-  --popover: #111827;
-  --popover-foreground: #f3f4f6;
+  /* Tailwind zinc-950 / zinc-900 / zinc-800 / zinc-100 / zinc-400 + lime-400 accent */
+  --background: #09090b;
+  --foreground: #f4f4f5;
+  --card: #18181b;
+  --card-foreground: #f4f4f5;
+  --popover: #18181b;
+  --popover-foreground: #f4f4f5;
   --primary: #a3e635;
-  --primary-foreground: #030712;
-  --secondary: #18212f;
-  --secondary-foreground: #f3f4f6;
-  --muted: #111827;
-  --muted-foreground: #9ca3af;
-  --accent: #1f2937;
-  --accent-foreground: #f3f4f6;
+  --primary-foreground: #09090b;
+  --secondary: #27272a;
+  --secondary-foreground: #f4f4f5;
+  --muted: #18181b;
+  --muted-foreground: #a1a1aa;
+  --accent: #27272a;
+  --accent-foreground: #f4f4f5;
   --destructive: #dc2626;
   --destructive-foreground: #fef2f2;
-  --border: #1f2937;
-  --input: #1f2937;
+  --border: #27272a;
+  --input: #27272a;
   --ring: #a3e635;
 }
 
@@ -81,15 +81,15 @@
     height: 10px;
   }
   ::-webkit-scrollbar-track {
-    background: #030712;
+    background: #09090b;
   }
   ::-webkit-scrollbar-thumb {
-    background: #1f2937;
-    border: 2px solid #030712;
+    background: #27272a;
+    border: 2px solid #09090b;
     border-radius: 6px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #374151;
+    background: #3f3f46;
   }
 }
 
@@ -104,7 +104,7 @@
 .mctext-output-editor .monaco-editor-background,
 .mctext-output-editor .monaco-editor .inputarea.ime-input,
 .mctext-output-editor .monaco-editor .margin {
-  background-color: #070b14 !important;
+  background-color: #0e0e11 !important;
 }
 
 /* Hide caret strictly inside the read-only output pane; input editor keeps lime-400 cursor */
@@ -118,7 +118,7 @@
 .mctext-input-editor .monaco-editor .cursors-layer .cursor {
   background-color: #a3e635 !important;
   border-color: #a3e635 !important;
-  color: #030712 !important;
+  color: #09090b !important;
 }
 
 /* Subtle restrained UI animations (CSS-only, compositor properties) */

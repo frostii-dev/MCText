@@ -41,7 +41,7 @@ export function EditorControls({
             className={
               autoConvert
                 ? 'border-lime-400/40 bg-lime-400/15 text-lime-300 hover:bg-lime-400/20 hover:border-lime-400/55 active:bg-lime-400/25'
-                : 'text-gray-400 hover:text-gray-100'
+                : 'text-zinc-400 hover:text-zinc-100'
             }
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -65,8 +65,8 @@ export function EditorControls({
             onClick={() => onWrapTextChange(!wrapText)}
             className={
               wrapText
-                ? 'border-gray-700 bg-gray-800 text-gray-100 hover:bg-gray-700/90'
-                : 'text-gray-400 hover:text-gray-100'
+                ? 'border-zinc-700 bg-zinc-800 text-zinc-100 hover:bg-zinc-700/90'
+                : 'text-zinc-400 hover:text-zinc-100'
             }
           >
             <WrapText className="h-3.5 w-3.5" />
