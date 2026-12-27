@@ -61,7 +61,12 @@ export function convertYaml(input: string, options: ConversionOptions): Conversi
       const original = node.value;
       stringsScanned++;
 
-      const converted = convertProtectedText(original, options.rules, options.mode);
+      const converted = convertProtectedText(
+        original,
+        options.rules,
+        options.mode,
+        options.exclusions
+      );
       protectedTokens += converted.protectedCount;
 
       if (converted.value !== original) {

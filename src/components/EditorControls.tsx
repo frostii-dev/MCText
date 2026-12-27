@@ -1,4 +1,4 @@
-import { RefreshCw, WrapText } from 'lucide-react';
+import { ArrowRightLeft, RefreshCw, WrapText } from 'lucide-react';
 import { Button } from './ui/button';
 import {
   Select,
@@ -14,6 +14,8 @@ const FONT_SIZE_OPTIONS = [12, 13, 14, 15, 16, 18, 20];
 interface EditorControlsProps {
   autoConvert: boolean;
   onAutoConvertChange: (value: boolean) => void;
+  onConvert: () => void;
+  isDirty: boolean;
   wrapText: boolean;
   onWrapTextChange: (value: boolean) => void;
   fontSize: number;
@@ -23,37 +25,87 @@ interface EditorControlsProps {
 export function EditorControls({
   autoConvert,
   onAutoConvertChange,
+  onConvert,
+  isDirty,
   wrapText,
   onWrapTextChange,
   fontSize,
   onFontSizeChange,
 }: EditorControlsProps) {
   return (
-    <div className="flex items-center gap-1.5">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant={autoConvert ? 'secondary' : 'outline'}
-            size="default"
-            aria-pressed={autoConvert}
-            onClick={() => onAutoConvertChange(!autoConvert)}
-            className={
-              autoConvert
-                ? 'border-lime-400/40 bg-lime-400/15 text-lime-300 hover:bg-lime-400/20 hover:border-lime-400/55 active:bg-lime-400/25'
-                : 'text-zinc-400 hover:text-zinc-100'
-            }
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Auto Convert</span>
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          {autoConvert
-            ? 'Automatically reconverts after changes (debounced).'
-            : 'Auto Convert is off. Click Convert to update output.'}
-        </TooltipContent>
-      </Tooltip>
+    <div className="flex flex-wrap items-center gap-1.5">
+      {/* Grouped conversion controls: manual Convert + Auto Convert toggle */}
+      <div
+        role="group"
+        aria-label="Conversion controls"
+        className="flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-950/50 p-0.5"
+      >
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span
+              className="inline-flex"
+              tabIndex={autoConvert ? 0 : undefined}
+            >
+              <Button
+                type="button"
+                variant={autoConvert ? 'secondary' : 'default'}
+                size="sm"
+                disabled={autoConvert}
+                onClick={onConvert}
+                aria-label="Convert"
+                className={
+                  autoConvert
+                    ? 'relative border-zinc-800 bg-zinc-800/60 text-zinc-500 disabled:opacity-75'
+                    : 'relative'
+                }
+              >
+                <ArrowRightLeft className="h-3.5 w-3.5" />
+                <span>Convert</span>
+                {!autoConvert && isDirty && (
+                  <span
+                    className="ml-0.5 text-[10px] font-bold text-zinc-950"
+                    aria-label="Pending changes"
+                  >
+                    •
+                  </span>
+                )}
+              </Button>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>
+            {autoConvert
+              ? 'Automatic conversion is enabled. Disable Auto Convert to convert manually.'
+              : 'Run conversion manually (Ctrl/Cmd + Enter)'}
+          </TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant={autoConvert ? 'secondary' : 'outline'}
+              size="sm"
+              aria-pressed={autoConvert}
+              onClick={() => onAutoConvertChange(!autoConvert)}
+              className={
+                autoConvert
+                  ? 'border-lime-400/40 bg-lime-400/15 text-lime-300 hover:bg-lime-400/20 hover:border-lime-400/55 active:bg-lime-400/25'
+                  : 'border-zinc-800 text-zinc-400 hover:text-zinc-100'
+              }
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Auto Convert</span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            {autoConvert
+              ? 'Automatically reconverts after changes (debounced).'
+              : 'Auto Convert is off. Click Convert to update output.'}
+          </TooltipContent>
+        </Tooltip>
+      </div>
+
+      <div className="hidden h-5 w-px bg-zinc-800 sm:block mx-0.5" aria-hidden="true" />
 
       <Tooltip>
         <TooltipTrigger asChild>

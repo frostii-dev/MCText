@@ -117,9 +117,19 @@ export const TRANSFORM_MODES: TransformModeMetadata[] = [
   },
 ];
 
+export type ExclusionMatchMode = 'exact' | 'regex';
+
+export interface ExclusionRule {
+  id: string;
+  pattern: string;
+  mode: ExclusionMatchMode;
+  enabled: boolean;
+}
+
 export interface ConversionOptions {
   rules: ProtectionRules;
   mode: TransformMode;
+  exclusions?: ExclusionRule[];
 }
 
 export interface ConversionError {

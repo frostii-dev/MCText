@@ -7,6 +7,7 @@ import {
   type ConfigFormat,
   type ConversionError,
   type ConversionStats,
+  type ExclusionRule,
   type FileExtension,
   type ProtectionRuleKey,
   type ProtectionRules,
@@ -26,11 +27,19 @@ interface InitialEditorState {
   importedFilename: string | null;
   rules: ProtectionRules;
   mode: TransformMode;
+  exclusions: ExclusionRule[];
   autoConvert: boolean;
   wrapText: boolean;
   fontSize: number;
   error: ConversionError | null;
   stats: ConversionStats;
+}
+
+function createExclusionId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `excl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function buildInitialState(): InitialEditorState {
@@ -41,6 +50,7 @@ function buildInitialState(): InitialEditorState {
       const result = convertByFormat(saved.input, savedFormat, {
         rules: saved.rules,
         mode: saved.mode,
+        exclusions: saved.exclusions,
       });
       return {
         extension: saved.extension,
@@ -49,6 +59,7 @@ function buildInitialState(): InitialEditorState {
         importedFilename: saved.importedFilename,
         rules: saved.rules,
         mode: saved.mode,
+        exclusions: saved.exclusions,
         autoConvert: saved.autoConvert,
         wrapText: saved.wrapText,
         fontSize: saved.fontSize,
@@ -64,6 +75,7 @@ function buildInitialState(): InitialEditorState {
       importedFilename: saved.importedFilename,
       rules: saved.rules,
       mode: saved.mode,
+      exclusions: saved.exclusions,
       autoConvert: saved.autoConvert,
       wrapText: saved.wrapText,
       fontSize: saved.fontSize,
@@ -76,10 +88,12 @@ function buildInitialState(): InitialEditorState {
   const defaultFormat: ConfigFormat = 'yaml';
   const defaultRules: ProtectionRules = { ...DEFAULT_PROTECTION_RULES };
   const defaultMode: TransformMode = 'smallCaps';
+  const defaultExclusions: ExclusionRule[] = [];
   const defaultInput = getSampleConfig(defaultFormat);
   const initialResult = convertByFormat(defaultInput, defaultFormat, {
     rules: defaultRules,
     mode: defaultMode,
+    exclusions: defaultExclusions,
   });
 
   return {
@@ -89,6 +103,7 @@ function buildInitialState(): InitialEditorState {
     importedFilename: null,
     rules: defaultRules,
     mode: defaultMode,
+    exclusions: defaultExclusions,
     autoConvert: true,
     wrapText: false,
     fontSize: 13,
@@ -114,6 +129,7 @@ export function useConversion() {
   );
   const [rules, setRules] = useState<ProtectionRules>(initial.rules);
   const [mode, setMode] = useState<TransformMode>(initial.mode);
+  const [exclusions, setExclusions] = useState<ExclusionRule[]>(initial.exclusions);
   const [autoConvert, setAutoConvert] = useState<boolean>(initial.autoConvert);
   const [wrapText, setWrapText] = useState<boolean>(initial.wrapText);
   const [fontSize, setFontSize] = useState<number>(initial.fontSize);
@@ -131,6 +147,7 @@ export function useConversion() {
     fontSize: initial.fontSize,
     rules: initial.rules,
     mode: initial.mode,
+    exclusions: initial.exclusions,
     importedFilename: initial.importedFilename,
   });
 
@@ -144,9 +161,21 @@ export function useConversion() {
       fontSize,
       rules,
       mode,
+      exclusions,
       importedFilename,
     };
-  }, [input, output, extension, autoConvert, wrapText, fontSize, rules, mode, importedFilename]);
+  }, [
+    input,
+    output,
+    extension,
+    autoConvert,
+    wrapText,
+    fontSize,
+    rules,
+    mode,
+    exclusions,
+    importedFilename,
+  ]);
 
   // Debounced persistence to sessionStorage to avoid excessive writes while typing.
   useEffect(() => {
@@ -160,12 +189,24 @@ export function useConversion() {
         fontSize,
         rules,
         mode,
+        exclusions,
         importedFilename,
       });
     }, 250);
 
     return () => window.clearTimeout(timer);
-  }, [input, output, extension, autoConvert, wrapText, fontSize, rules, mode, importedFilename]);
+  }, [
+    input,
+    output,
+    extension,
+    autoConvert,
+    wrapText,
+    fontSize,
+    rules,
+    mode,
+    exclusions,
+    importedFilename,
+  ]);
 
   // Flush latest state immediately if the user refreshes/closes before debounce fires.
   useEffect(() => {
@@ -181,10 +222,17 @@ export function useConversion() {
   }, []);
 
   const executeConversion = useCallback(
-    (source: string, targetFormat: ConfigFormat, activeRules: ProtectionRules, activeMode: TransformMode) => {
+    (
+      source: string,
+      targetFormat: ConfigFormat,
+      activeRules: ProtectionRules,
+      activeMode: TransformMode,
+      activeExclusions: ExclusionRule[]
+    ) => {
       const result = convertByFormat(source, targetFormat, {
         rules: activeRules,
         mode: activeMode,
+        exclusions: activeExclusions,
       });
 
       if (result.ok) {
@@ -203,10 +251,10 @@ export function useConversion() {
   );
 
   const runConversion = useCallback(() => {
-    return executeConversion(input, format, rules, mode);
-  }, [executeConversion, input, format, rules, mode]);
+    return executeConversion(input, format, rules, mode, exclusions);
+  }, [executeConversion, input, format, rules, mode, exclusions]);
 
-  // Debounced auto-convert whenever input, canonical format, rules, or mode change.
+  // Debounced auto-convert whenever input, canonical format, rules, mode, or exclusions change.
   useEffect(() => {
     if (isFirstAutoRunRef.current) {
       isFirstAutoRunRef.current = false;
@@ -219,11 +267,11 @@ export function useConversion() {
     }
 
     const timer = window.setTimeout(() => {
-      executeConversion(input, format, rules, mode);
+      executeConversion(input, format, rules, mode, exclusions);
     }, 220);
 
     return () => window.clearTimeout(timer);
-  }, [input, format, rules, mode, autoConvert, executeConversion]);
+  }, [input, format, rules, mode, exclusions, autoConvert, executeConversion]);
 
   const toggleRule = useCallback((key: ProtectionRuleKey) => {
     setRules((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -242,6 +290,33 @@ export function useConversion() {
       squareBrackets: false,
       hexColors: false,
     });
+  }, []);
+
+  const addExclusion = useCallback((): string => {
+    const id = createExclusionId();
+    setExclusions((prev) => [
+      ...prev,
+      {
+        id,
+        pattern: '',
+        mode: 'exact',
+        enabled: true,
+      },
+    ]);
+    return id;
+  }, []);
+
+  const updateExclusion = useCallback(
+    (id: string, patch: Partial<Pick<ExclusionRule, 'pattern' | 'mode' | 'enabled'>>) => {
+      setExclusions((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
+      );
+    },
+    []
+  );
+
+  const removeExclusion = useCallback((id: string) => {
+    setExclusions((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
   const clearAll = useCallback(() => {
@@ -268,12 +343,12 @@ export function useConversion() {
       setInput(sample);
       setImportedFilename(null);
       if (autoConvert) {
-        executeConversion(sample, targetFormat, rules, mode);
+        executeConversion(sample, targetFormat, rules, mode, exclusions);
       } else {
         setIsDirty(true);
       }
     },
-    [autoConvert, executeConversion, rules, mode]
+    [autoConvert, executeConversion, rules, mode, exclusions]
   );
 
   const importContent = useCallback(
@@ -286,12 +361,12 @@ export function useConversion() {
         setExtension(detectedExt);
       }
       if (autoConvert) {
-        executeConversion(content, targetFormat, rules, mode);
+        executeConversion(content, targetFormat, rules, mode, exclusions);
       } else {
         setIsDirty(true);
       }
     },
-    [autoConvert, executeConversion, extension, format, rules, mode]
+    [autoConvert, executeConversion, extension, format, rules, mode, exclusions]
   );
 
   return {
@@ -308,6 +383,10 @@ export function useConversion() {
     disableAllRules,
     mode,
     setMode,
+    exclusions,
+    addExclusion,
+    updateExclusion,
+    removeExclusion,
     autoConvert,
     setAutoConvert,
     wrapText,

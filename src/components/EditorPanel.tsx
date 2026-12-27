@@ -7,11 +7,16 @@ import {
   Lock,
   Upload,
 } from 'lucide-react';
-import type * as monaco from 'monaco-editor';
-import React, { useRef, useState } from 'react';
+import * as monaco from 'monaco-editor';
+import React, { useEffect, useRef, useState } from 'react';
 import type { ConversionError, ConversionStats, TransformMode } from '../conversion/types';
 import { TRANSFORM_MODES } from '../conversion/types';
-import { MCTEXT_MONACO_THEME, ensureMonacoConfigured } from '../lib/monacoSetup';
+import {
+  EDITOR_FONT_FAMILY,
+  MCTEXT_MONACO_THEME,
+  ensureMonacoConfigured,
+  remeasureAndLayoutMonacoEditors,
+} from '../lib/monacoSetup';
 import { Button } from './ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
@@ -61,14 +66,61 @@ export function EditorPanel({
   const isInput = variant === 'input';
   const [isDragging, setIsDragging] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
+  const [cursorPos, setCursorPos] = useState<{ line: number; column: number }>({
+    line: 1,
+    column: 1,
+  });
   const dragCounterRef = useRef(0);
+  const editorContainerRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
+
+  useEffect(() => {
+    const container = editorContainerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+
+    let rafId = 0;
+    const observer = new ResizeObserver(() => {
+      window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        editorRef.current?.layout();
+      });
+    });
+    observer.observe(container);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const rafId = window.requestAnimationFrame(() => {
+      monaco.editor.remeasureFonts();
+      editor.layout();
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [fontSize, wrapText, language, isInput, error]);
 
   const handleMount: OnMount = (editorInstance) => {
     editorRef.current = editorInstance;
 
     editorInstance.onDidFocusEditorWidget(() => setIsFocused(true));
     editorInstance.onDidBlurEditorWidget(() => setIsFocused(false));
+    editorInstance.onDidChangeCursorPosition((e) => {
+      setCursorPos({ line: e.position.lineNumber, column: e.position.column });
+    });
+
+    if ('fonts' in document && document.fonts) {
+      void document.fonts.ready.then(() => {
+        remeasureAndLayoutMonacoEditors();
+      });
+    } else {
+      window.requestAnimationFrame(() => {
+        editorInstance.layout();
+      });
+    }
 
     onEditorMount?.(editorInstance);
   };
@@ -253,8 +305,11 @@ export function EditorPanel({
 
       {/* Monaco Editor Container */}
       <div
+        ref={editorContainerRef}
         className="relative flex-1 min-h-0"
         data-testid={isInput ? 'input-editor' : 'output-editor'}
+        data-cursor-line={cursorPos.line}
+        data-cursor-column={cursorPos.column}
         onMouseDown={(e) => {
           if (isInput && e.target === e.currentTarget) {
             editorRef.current?.focus();
@@ -278,9 +333,13 @@ export function EditorPanel({
             options={{
               readOnly: !isInput,
               domReadOnly: !isInput,
-              fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+              fontFamily: EDITOR_FONT_FAMILY,
+              fontWeight: '400',
               fontSize,
               lineHeight: Math.round(fontSize * 1.6),
+              letterSpacing: 0,
+              fontLigatures: false,
+              disableMonospaceOptimizations: true,
               lineNumbers: 'on',
               lineNumbersMinChars: 3,
               minimap: { enabled: false },
@@ -291,7 +350,7 @@ export function EditorPanel({
               cursorBlinking: isInput ? 'blink' : 'solid',
               cursorStyle: 'line',
               cursorWidth: 2,
-              cursorSmoothCaretAnimation: 'on',
+              cursorSmoothCaretAnimation: 'off',
               padding: { top: 12, bottom: 12 },
               tabSize: 2,
               folding: true,

@@ -1,5 +1,6 @@
-import { ArrowRightLeft, Braces, Copy, Download, Trash2 } from 'lucide-react';
+import { Braces, Copy, Download, Trash2 } from 'lucide-react';
 import type {
+  ExclusionRule,
   FileExtension,
   ProtectionRuleKey,
   ProtectionRules,
@@ -7,6 +8,7 @@ import type {
 } from '../conversion/types';
 import { ConversionRules } from './ConversionRules';
 import { EditorControls } from './EditorControls';
+import { ExcludedStringsPopover } from './ExcludedStringsPopover';
 import { FileExtensionSelector } from './FileExtensionSelector';
 import { Button } from './ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
@@ -20,6 +22,13 @@ interface ToolbarProps {
   onEnableAllRules: () => void;
   onDisableAllRules: () => void;
   onModeChange: (mode: TransformMode) => void;
+  exclusions: ExclusionRule[];
+  onAddExclusion: () => string;
+  onUpdateExclusion: (
+    id: string,
+    patch: Partial<Pick<ExclusionRule, 'pattern' | 'mode' | 'enabled'>>
+  ) => void;
+  onRemoveExclusion: (id: string) => void;
   autoConvert: boolean;
   onAutoConvertChange: (value: boolean) => void;
   wrapText: boolean;
@@ -44,6 +53,10 @@ export function Toolbar({
   onEnableAllRules,
   onDisableAllRules,
   onModeChange,
+  exclusions,
+  onAddExclusion,
+  onUpdateExclusion,
+  onRemoveExclusion,
   autoConvert,
   onAutoConvertChange,
   wrapText,
@@ -73,30 +86,6 @@ export function Toolbar({
           </div>
 
           <div className="hidden h-5 w-px bg-zinc-800 sm:block mr-1" aria-hidden="true" />
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="default"
-                onClick={onConvert}
-                aria-label="Convert"
-                className="relative"
-              >
-                <ArrowRightLeft className="h-3.5 w-3.5" />
-                <span>Convert</span>
-                {!autoConvert && isDirty && (
-                  <span
-                    className="ml-0.5 text-[10px] font-bold text-zinc-950"
-                    aria-label="Pending changes"
-                  >
-                    •
-                  </span>
-                )}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Run conversion manually (Ctrl/Cmd + Enter)</TooltipContent>
-          </Tooltip>
 
           <Tooltip>
             <TooltipTrigger asChild>
@@ -158,13 +147,22 @@ export function Toolbar({
             onModeChange={onModeChange}
           />
 
+          <ExcludedStringsPopover
+            exclusions={exclusions}
+            onAddExclusion={onAddExclusion}
+            onUpdateExclusion={onUpdateExclusion}
+            onRemoveExclusion={onRemoveExclusion}
+          />
+
           <FileExtensionSelector value={extension} onChange={onExtensionChange} />
         </div>
 
-        {/* Right group: auto convert, wrap text, font size */}
+        {/* Right group: convert + auto convert, wrap text, font size */}
         <EditorControls
           autoConvert={autoConvert}
           onAutoConvertChange={onAutoConvertChange}
+          onConvert={onConvert}
+          isDirty={isDirty}
           wrapText={wrapText}
           onWrapTextChange={onWrapTextChange}
           fontSize={fontSize}

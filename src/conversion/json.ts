@@ -51,7 +51,12 @@ function collectStringValueEdits(
     const decoded = JSON.parse(rawToken) as string;
     counters.stringsScanned++;
 
-    const converted = convertProtectedText(decoded, options.rules, options.mode);
+    const converted = convertProtectedText(
+      decoded,
+      options.rules,
+      options.mode,
+      options.exclusions
+    );
     counters.protectedTokens += converted.protectedCount;
 
     if (converted.value !== decoded) {

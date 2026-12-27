@@ -93,12 +93,6 @@
   }
 }
 
-.monaco-editor,
-.monaco-editor .view-lines,
-.monaco-editor .margin-view-overlays {
-  font-family: var(--font-mono) !important;
-}
-
 /* Visually distinguish read-only output editor without overriding global Monaco theme */
 .mctext-output-editor .monaco-editor,
 .mctext-output-editor .monaco-editor-background,
@@ -109,9 +103,9 @@
 
 /* Hide caret strictly inside the read-only output pane; input editor keeps lime-400 cursor */
 .mctext-output-editor .monaco-editor .cursors-layer .cursor {
-  display: none !important;
   opacity: 0 !important;
   visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 /* Ensure editable input cursor always stands out crisply */
@@ -165,22 +159,22 @@
 @keyframes mctext-dialog-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -48%) scale(0.97);
+    transform: scale(0.97);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
+    transform: scale(1);
   }
 }
 
 @keyframes mctext-dialog-out {
   from {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
+    transform: scale(1);
   }
   to {
     opacity: 0;
-    transform: translate(-50%, -49%) scale(0.98);
+    transform: scale(0.98);
   }
 }
 
@@ -196,17 +190,17 @@
 }
 
 .mctext-overlay[data-state="open"] {
-  animation: mctext-fade-in 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: mctext-fade-in 150ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .mctext-overlay[data-state="closed"] {
-  animation: mctext-fade-out 110ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: mctext-fade-out 110ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .mctext-dialog[data-state="open"] {
-  animation: mctext-dialog-in 170ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: mctext-dialog-in 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .mctext-dialog[data-state="closed"] {
-  animation: mctext-dialog-out 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: mctext-dialog-out 110ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .mctext-popover[data-state="open"] {

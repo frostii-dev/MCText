@@ -99,7 +99,12 @@ function convertPropertiesValueText(
     if (i % 2 === 1) {
       output += part;
     } else if (part.length > 0) {
-      const converted = convertProtectedText(part, options.rules, options.mode);
+      const converted = convertProtectedText(
+        part,
+        options.rules,
+        options.mode,
+        options.exclusions
+      );
       output += converted.value;
       protectedCount += converted.protectedCount;
     }

@@ -1,5 +1,6 @@
+import { collectExclusionSpans, type TextSpan } from './exclusions';
 import { applyTextTransform } from './transforms';
-import type { ProtectionRules, TransformMode } from './types';
+import type { ExclusionRule, ProtectionRules, TransformMode } from './types';
 
 // Common 6-letter lowercase English words made solely of hex letters [a-f].
 // Excluded when strictly lowercase so normal prose still converts.
@@ -131,36 +132,8 @@ function matchHexColor(text: string, index: number): number {
   return 0;
 }
 
-/**
- * Generates a unique placeholder prefix guaranteed not to appear in `input`.
- */
-function createSafeSentinelPrefix(input: string): string {
-  let nonce = 0;
-  let prefix = `\uE000MC${nonce}_`;
-  while (input.includes(prefix)) {
-    nonce++;
-    prefix = `\uE000MC${nonce}_`;
-  }
-  return prefix;
-}
-
-export interface ProtectedTokenizeResult {
-  masked: string;
-  tokens: string[];
-  prefix: string;
-}
-
-/**
- * Replaces protected spans with unique collision-free tokens using a single
- * deterministic left-to-right scan so overlapping rules never corrupt each other.
- */
-export function tokenizeProtectedContent(
-  input: string,
-  rules: ProtectionRules
-): ProtectedTokenizeResult {
-  const prefix = createSafeSentinelPrefix(input);
-  const tokens: string[] = [];
-  let masked = '';
+function collectBuiltInProtectedSpans(input: string, rules: ProtectionRules): TextSpan[] {
+  const spans: TextSpan[] = [];
   let i = 0;
 
   while (i < input.length) {
@@ -194,14 +167,95 @@ export function tokenizeProtectedContent(
     }
 
     if (matchLen > 0) {
-      const tokenIndex = tokens.length;
-      tokens.push(input.slice(i, i + matchLen));
-      masked += `${prefix}${tokenIndex}\uE001`;
+      spans.push({ start: i, end: i + matchLen });
       i += matchLen;
     } else {
-      masked += input[i];
       i++;
     }
+  }
+
+  return spans;
+}
+
+/**
+ * Merges strictly overlapping spans `[start, end)` while keeping adjacent spans
+ * distinct so token counts and boundaries stay predictable.
+ */
+function mergeOverlappingSpans(spans: TextSpan[]): TextSpan[] {
+  if (spans.length <= 1) return spans;
+
+  const sorted = [...spans].sort((a, b) => a.start - b.start || b.end - a.end);
+  const merged: TextSpan[] = [{ ...sorted[0] }];
+
+  for (let i = 1; i < sorted.length; i++) {
+    const current = merged[merged.length - 1];
+    const next = sorted[i];
+    if (next.start < current.end) {
+      current.end = Math.max(current.end, next.end);
+    } else {
+      merged.push({ ...next });
+    }
+  }
+
+  return merged;
+}
+
+/**
+ * Generates a unique placeholder prefix guaranteed not to appear in `input`.
+ */
+function createSafeSentinelPrefix(input: string): string {
+  let nonce = 0;
+  let prefix = `\uE000MC${nonce}_`;
+  while (input.includes(prefix)) {
+    nonce++;
+    prefix = `\uE000MC${nonce}_`;
+  }
+  return prefix;
+}
+
+export interface ProtectedTokenizeResult {
+  masked: string;
+  tokens: string[];
+  prefix: string;
+}
+
+/**
+ * Identifies built-in protected syntax and enabled user exclusions, merges any
+ * overlapping spans cleanly, and replaces them with collision-resistant tokens.
+ */
+export function tokenizeProtectedContent(
+  input: string,
+  rules: ProtectionRules,
+  exclusions: readonly ExclusionRule[] = []
+): ProtectedTokenizeResult {
+  const prefix = createSafeSentinelPrefix(input);
+  const builtInSpans = collectBuiltInProtectedSpans(input, rules);
+  const exclusionSpans = collectExclusionSpans(input, exclusions);
+  const spans =
+    exclusionSpans.length === 0
+      ? builtInSpans
+      : mergeOverlappingSpans([...builtInSpans, ...exclusionSpans]);
+
+  if (spans.length === 0) {
+    return { masked: input, tokens: [], prefix };
+  }
+
+  const tokens: string[] = [];
+  let masked = '';
+  let cursor = 0;
+
+  for (const span of spans) {
+    if (span.start > cursor) {
+      masked += input.slice(cursor, span.start);
+    }
+    const tokenIndex = tokens.length;
+    tokens.push(input.slice(span.start, span.end));
+    masked += `${prefix}${tokenIndex}\uE001`;
+    cursor = span.end;
+  }
+
+  if (cursor < input.length) {
+    masked += input.slice(cursor);
   }
 
   return { masked, tokens, prefix };
@@ -227,19 +281,20 @@ export interface ProtectedConversionResult {
 }
 
 /**
- * Masks protected content, transforms only the remaining plain text segments,
- * and restores all protected sequences byte-for-byte.
+ * Masks built-in protected content and user exclusions, transforms only the
+ * remaining plain text segments, and restores all protected sequences verbatim.
  */
 export function convertProtectedText(
   input: string,
   rules: ProtectionRules,
-  mode: TransformMode
+  mode: TransformMode,
+  exclusions: readonly ExclusionRule[] = []
 ): ProtectedConversionResult {
   if (input.length === 0) {
     return { value: input, protectedCount: 0 };
   }
 
-  const { masked, tokens, prefix } = tokenizeProtectedContent(input, rules);
+  const { masked, tokens, prefix } = tokenizeProtectedContent(input, rules, exclusions);
   if (tokens.length === 0) {
     return {
       value: applyTextTransform(input, mode),

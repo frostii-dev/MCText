@@ -5,7 +5,57 @@ import jsonWorker from 'monaco-editor/language/json/json.worker.js?worker';
 
 export const MCTEXT_MONACO_THEME = 'mctext-dark';
 
+/**
+ * Shared monospace font stack kept identical to `--font-mono` in `src/index.css`
+ * so Monaco's internal font measurements and rendered view lines always agree.
+ */
+export const EDITOR_FONT_FAMILY =
+  '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+
 let configured = false;
+let lastDpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1;
+
+export function remeasureAndLayoutMonacoEditors(): void {
+  monaco.editor.remeasureFonts();
+  for (const editor of monaco.editor.getEditors()) {
+    editor.layout();
+  }
+}
+
+function setupFontAndDprListeners(): void {
+  if (typeof window === 'undefined') return;
+
+  if ('fonts' in document && document.fonts) {
+    // Eagerly trigger JetBrains Mono font weights so metrics resolve immediately
+    void Promise.allSettled([
+      document.fonts.load('400 13px "JetBrains Mono"'),
+      document.fonts.load('500 13px "JetBrains Mono"'),
+      document.fonts.load('600 13px "JetBrains Mono"'),
+    ]).then(() => {
+      remeasureAndLayoutMonacoEditors();
+    });
+
+    void document.fonts.ready.then(() => {
+      remeasureAndLayoutMonacoEditors();
+    });
+
+    document.fonts.addEventListener?.('loadingdone', () => {
+      remeasureAndLayoutMonacoEditors();
+    });
+  }
+
+  // Re-measure fonts and relayout on browser zoom / devicePixelRatio changes
+  window.addEventListener('resize', () => {
+    const nextDpr = window.devicePixelRatio;
+    if (nextDpr !== lastDpr) {
+      lastDpr = nextDpr;
+      monaco.editor.remeasureFonts();
+    }
+    for (const editor of monaco.editor.getEditors()) {
+      editor.layout();
+    }
+  });
+}
 
 export function ensureMonacoConfigured(): void {
   if (configured) return;
@@ -61,4 +111,5 @@ export function ensureMonacoConfigured(): void {
 
   monaco.editor.setTheme(MCTEXT_MONACO_THEME);
   loader.config({ monaco });
+  setupFontAndDprListeners();
 }

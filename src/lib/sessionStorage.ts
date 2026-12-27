@@ -1,13 +1,15 @@
 import {
   DEFAULT_PROTECTION_RULES,
   FILE_EXTENSION_OPTIONS,
+  type ExclusionMatchMode,
+  type ExclusionRule,
   type FileExtension,
   type ProtectionRules,
   type TransformMode,
 } from '../conversion/types';
 
 export const SESSION_STORAGE_KEY = 'mctext-session-v1';
-export const SESSION_STORAGE_VERSION = 1;
+export const SESSION_STORAGE_VERSION = 2;
 
 export const VALID_EXTENSIONS: readonly FileExtension[] = FILE_EXTENSION_OPTIONS.map(
   (opt) => opt.value
@@ -18,6 +20,7 @@ export const VALID_MODES: readonly TransformMode[] = [
   'lowercase',
   'titleCase',
 ];
+export const VALID_EXCLUSION_MODES: readonly ExclusionMatchMode[] = ['exact', 'regex'];
 export const VALID_FONT_SIZES: readonly number[] = [12, 13, 14, 15, 16, 18, 20];
 
 export interface PersistedSessionState {
@@ -30,6 +33,7 @@ export interface PersistedSessionState {
   fontSize: number;
   rules: ProtectionRules;
   mode: TransformMode;
+  exclusions: ExclusionRule[];
   importedFilename: string | null;
 }
 
@@ -77,6 +81,52 @@ function sanitizeRules(raw: unknown): ProtectionRules {
     hexColors:
       typeof obj.hexColors === 'boolean' ? obj.hexColors : DEFAULT_PROTECTION_RULES.hexColors,
   };
+}
+
+function sanitizeExclusions(raw: unknown): ExclusionRule[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+
+  const sanitized: ExclusionRule[] = [];
+  const seenIds = new Set<string>();
+
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw[i];
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      continue;
+    }
+
+    const record = item as Record<string, unknown>;
+    if (typeof record.pattern !== 'string') {
+      continue;
+    }
+
+    if (
+      typeof record.mode !== 'string' ||
+      !VALID_EXCLUSION_MODES.includes(record.mode as ExclusionMatchMode)
+    ) {
+      continue;
+    }
+
+    let id =
+      typeof record.id === 'string' && record.id.trim().length > 0
+        ? record.id
+        : `excl-${i + 1}`;
+    while (seenIds.has(id)) {
+      id = `${id}-${i + 1}`;
+    }
+    seenIds.add(id);
+
+    sanitized.push({
+      id,
+      pattern: record.pattern,
+      mode: record.mode as ExclusionMatchMode,
+      enabled: typeof record.enabled === 'boolean' ? record.enabled : true,
+    });
+  }
+
+  return sanitized;
 }
 
 /**
@@ -127,6 +177,7 @@ export function loadSessionState(storage?: StorageLike | null): PersistedSession
       fontSize,
       rules: sanitizeRules(data.rules),
       mode,
+      exclusions: sanitizeExclusions(data.exclusions),
       importedFilename:
         typeof data.importedFilename === 'string' && data.importedFilename.length > 0
           ? data.importedFilename

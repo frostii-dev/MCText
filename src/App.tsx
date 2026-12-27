@@ -40,6 +40,10 @@ export default function App() {
     disableAllRules,
     mode,
     setMode,
+    exclusions,
+    addExclusion,
+    updateExclusion,
+    removeExclusion,
     autoConvert,
     setAutoConvert,
     wrapText,
@@ -109,6 +113,9 @@ export default function App() {
   );
 
   const handleManualConvert = useCallback(() => {
+    if (autoConvert) {
+      return;
+    }
     const result = runConversion();
     if (!result.ok) {
       toast.error(result.error?.message ?? 'Unable to convert configuration.');
@@ -119,7 +126,7 @@ export default function App() {
         } (${result.stats.protectedTokens} protected).`
       );
     }
-  }, [runConversion, input]);
+  }, [autoConvert, runConversion, input]);
 
   // Keyboard shortcut: Ctrl/Cmd + Enter triggers manual conversion
   useEffect(() => {
@@ -208,6 +215,10 @@ export default function App() {
           onEnableAllRules={enableAllRules}
           onDisableAllRules={disableAllRules}
           onModeChange={setMode}
+          exclusions={exclusions}
+          onAddExclusion={addExclusion}
+          onUpdateExclusion={updateExclusion}
+          onRemoveExclusion={removeExclusion}
           autoConvert={autoConvert}
           onAutoConvertChange={setAutoConvert}
           wrapText={wrapText}
@@ -278,10 +289,14 @@ export default function App() {
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button variant="secondary" onClick={() => setClearDialogOpen(false)}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setClearDialogOpen(false)}
+              >
                 Cancel
               </Button>
-              <Button variant="destructive" onClick={handleConfirmClear}>
+              <Button type="button" variant="destructive" onClick={handleConfirmClear}>
                 Clear Editors
               </Button>
             </DialogFooter>
