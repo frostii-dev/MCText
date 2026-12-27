@@ -170,7 +170,7 @@ export function EditorPanel({
   return (
     <section
       aria-label={isInput ? 'Original Input Editor' : 'Converted Output Editor'}
-      className={`relative flex min-h-[280px] flex-1 flex-col overflow-hidden transition-colors duration-150 ${
+      className={`relative flex min-h-[280px] min-w-0 flex-1 flex-col transition-colors duration-150 ${
         isInput ? 'mctext-input-editor bg-zinc-950' : 'mctext-output-editor bg-[#0e0e11]'
       }`}
       onDragEnter={handleDragEnter}
@@ -315,6 +315,9 @@ export function EditorPanel({
             editorRef.current?.focus();
           }
         }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+        }}
       >
         <div
           className={`h-full w-full ${
@@ -356,7 +359,7 @@ export function EditorPanel({
               folding: true,
               glyphMargin: false,
               fixedOverflowWidgets: true,
-              contextmenu: true,
+              contextmenu: false,
               smoothScrolling: true,
               bracketPairColorization: { enabled: true },
               unicodeHighlight: {

@@ -34,29 +34,29 @@ export function EditorControls({
 }: EditorControlsProps) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {/* Grouped conversion controls: manual Convert + Auto Convert toggle */}
+      {/* Unified segmented conversion controls: manual Convert + Auto Convert toggle */}
       <div
         role="group"
         aria-label="Conversion controls"
-        className="flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-950/50 p-0.5"
+        className="inline-flex h-8 items-stretch rounded-md border border-zinc-800 bg-zinc-950/80"
       >
         <Tooltip>
           <TooltipTrigger asChild>
             <span
-              className="inline-flex"
+              className={`inline-flex h-full ${autoConvert ? 'cursor-not-allowed' : ''}`}
               tabIndex={autoConvert ? 0 : undefined}
             >
               <Button
                 type="button"
-                variant={autoConvert ? 'secondary' : 'default'}
+                variant={autoConvert ? 'ghost' : 'default'}
                 size="sm"
                 disabled={autoConvert}
                 onClick={onConvert}
                 aria-label="Convert"
                 className={
                   autoConvert
-                    ? 'relative border-zinc-800 bg-zinc-800/60 text-zinc-500 disabled:opacity-75'
-                    : 'relative'
+                    ? 'relative h-full rounded-l-[5px] rounded-r-none border-0 bg-transparent px-2.5 text-xs font-medium text-zinc-500 shadow-none transition-colors active:scale-100 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0 disabled:opacity-80'
+                    : 'relative h-full rounded-l-[5px] rounded-r-none border-0 px-2.5 text-xs font-semibold shadow-none transition-colors active:scale-100 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0'
                 }
               >
                 <ArrowRightLeft className="h-3.5 w-3.5" />
@@ -79,18 +79,20 @@ export function EditorControls({
           </TooltipContent>
         </Tooltip>
 
+        <div className="w-px shrink-0 bg-zinc-800" aria-hidden="true" />
+
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               type="button"
-              variant={autoConvert ? 'secondary' : 'outline'}
+              variant="ghost"
               size="sm"
               aria-pressed={autoConvert}
               onClick={() => onAutoConvertChange(!autoConvert)}
               className={
                 autoConvert
-                  ? 'border-lime-400/40 bg-lime-400/15 text-lime-300 hover:bg-lime-400/20 hover:border-lime-400/55 active:bg-lime-400/25'
-                  : 'border-zinc-800 text-zinc-400 hover:text-zinc-100'
+                  ? 'h-full rounded-r-[5px] rounded-l-none border-0 bg-lime-400/15 px-2.5 text-xs font-medium text-lime-300 shadow-none transition-colors hover:bg-lime-400/20 hover:text-lime-200 active:bg-lime-400/25 active:scale-100 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0'
+                  : 'h-full rounded-r-[5px] rounded-l-none border-0 bg-transparent px-2.5 text-xs font-medium text-zinc-400 shadow-none transition-colors hover:bg-zinc-800/70 hover:text-zinc-100 active:scale-100 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0'
               }
             >
               <RefreshCw className="h-3.5 w-3.5" />

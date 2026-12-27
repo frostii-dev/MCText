@@ -115,6 +115,18 @@
   color: #09090b !important;
 }
 
+/* Keep Monaco widget tooltips unwrapped inside split panes so they never drop over
+   Find widget controls, and prevent non-interactive tooltips from stealing pointer events */
+.context-view:has(> .workbench-hover-container) {
+  width: max-content !important;
+  max-width: min(360px, calc(100vw - 16px));
+}
+
+.workbench-hover-container:not(.locked):not(:has(a, button, [role="button"], .status-bar)),
+.workbench-hover-container:not(.locked):not(:has(a, button, [role="button"], .status-bar)) * {
+  pointer-events: none !important;
+}
+
 /* Subtle restrained UI animations (CSS-only, compositor properties) */
 @keyframes mctext-fade-in {
   from {
