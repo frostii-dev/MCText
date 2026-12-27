@@ -1,15 +1,20 @@
 import {
+  DEFAULT_KEY_PATH_FILTER,
   DEFAULT_PROTECTION_RULES,
   FILE_EXTENSION_OPTIONS,
+  type ConversionPreset,
   type ExclusionMatchMode,
   type ExclusionRule,
   type FileExtension,
+  type KeyPathFilterConfig,
+  type KeyPathFilterMode,
+  type KeyPathRule,
   type ProtectionRules,
   type TransformMode,
 } from '../conversion/types';
 
 export const SESSION_STORAGE_KEY = 'mctext-session-v1';
-export const SESSION_STORAGE_VERSION = 2;
+export const SESSION_STORAGE_VERSION = 3;
 
 export const VALID_EXTENSIONS: readonly FileExtension[] = FILE_EXTENSION_OPTIONS.map(
   (opt) => opt.value
@@ -21,6 +26,7 @@ export const VALID_MODES: readonly TransformMode[] = [
   'titleCase',
 ];
 export const VALID_EXCLUSION_MODES: readonly ExclusionMatchMode[] = ['exact', 'regex'];
+export const VALID_KEY_PATH_MODES: readonly KeyPathFilterMode[] = ['exclude', 'include'];
 export const VALID_FONT_SIZES: readonly number[] = [12, 13, 14, 15, 16, 18, 20];
 
 export interface PersistedSessionState {
@@ -34,6 +40,10 @@ export interface PersistedSessionState {
   rules: ProtectionRules;
   mode: TransformMode;
   exclusions: ExclusionRule[];
+  keyPathFilter: KeyPathFilterConfig;
+  presets: ConversionPreset[];
+  activePresetId: string | null;
+  previewOpen: boolean;
   importedFilename: string | null;
 }
 
@@ -129,6 +139,85 @@ function sanitizeExclusions(raw: unknown): ExclusionRule[] {
   return sanitized;
 }
 
+function sanitizeKeyPathFilter(raw: unknown): KeyPathFilterConfig {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { mode: DEFAULT_KEY_PATH_FILTER.mode, rules: [] };
+  }
+  const record = raw as Record<string, unknown>;
+  const mode: KeyPathFilterMode =
+    typeof record.mode === 'string' &&
+    VALID_KEY_PATH_MODES.includes(record.mode as KeyPathFilterMode)
+      ? (record.mode as KeyPathFilterMode)
+      : 'exclude';
+
+  const rules: KeyPathRule[] = [];
+  const seenIds = new Set<string>();
+  if (Array.isArray(record.rules)) {
+    for (let i = 0; i < record.rules.length; i++) {
+      const item = record.rules[i];
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const ruleObj = item as Record<string, unknown>;
+      if (typeof ruleObj.pattern !== 'string') continue;
+
+      let id =
+        typeof ruleObj.id === 'string' && ruleObj.id.trim().length > 0
+          ? ruleObj.id
+          : `kp-${i + 1}`;
+      while (seenIds.has(id)) {
+        id = `${id}-${i + 1}`;
+      }
+      seenIds.add(id);
+
+      rules.push({
+        id,
+        pattern: ruleObj.pattern,
+        enabled: typeof ruleObj.enabled === 'boolean' ? ruleObj.enabled : true,
+      });
+    }
+  }
+
+  return { mode, rules };
+}
+
+function sanitizePresets(raw: unknown): ConversionPreset[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ConversionPreset[] = [];
+  const seenIds = new Set<string>();
+
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw[i];
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const record = item as Record<string, unknown>;
+    if (typeof record.name !== 'string' || record.name.trim().length === 0) continue;
+
+    let id =
+      typeof record.id === 'string' && record.id.trim().length > 0
+        ? record.id
+        : `preset-${i + 1}`;
+    while (seenIds.has(id)) {
+      id = `${id}-${i + 1}`;
+    }
+    seenIds.add(id);
+
+    const mode: TransformMode =
+      typeof record.mode === 'string' && VALID_MODES.includes(record.mode as TransformMode)
+        ? (record.mode as TransformMode)
+        : 'smallCaps';
+
+    out.push({
+      id,
+      name: record.name.trim(),
+      builtIn: false,
+      mode,
+      rules: sanitizeRules(record.rules),
+      exclusions: sanitizeExclusions(record.exclusions),
+      keyPathFilter: sanitizeKeyPathFilter(record.keyPathFilter),
+    });
+  }
+
+  return out;
+}
+
 /**
  * Safely loads and validates persisted session state from sessionStorage.
  * Returns null if storage is unavailable, empty, malformed, or uses an outdated schema version.
@@ -178,6 +267,13 @@ export function loadSessionState(storage?: StorageLike | null): PersistedSession
       rules: sanitizeRules(data.rules),
       mode,
       exclusions: sanitizeExclusions(data.exclusions),
+      keyPathFilter: sanitizeKeyPathFilter(data.keyPathFilter),
+      presets: sanitizePresets(data.presets),
+      activePresetId:
+        typeof data.activePresetId === 'string' && data.activePresetId.length > 0
+          ? data.activePresetId
+          : null,
+      previewOpen: typeof data.previewOpen === 'boolean' ? data.previewOpen : true,
       importedFilename:
         typeof data.importedFilename === 'string' && data.importedFilename.length > 0
           ? data.importedFilename

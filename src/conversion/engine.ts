@@ -68,6 +68,12 @@ export {
   hasUnsafeRegexPattern,
   validateExclusionPattern,
 } from './exclusions';
+export {
+  extractConfigKeyPaths,
+  formatKeyPath,
+  matchKeyPathPattern,
+  shouldConvertKeyPath,
+} from './keyPaths';
 export { convertProtectedText, tokenizeProtectedContent, restoreProtectedContent } from './protection';
 export { applyTextTransform, toSmallCaps, toTitleCase } from './transforms';
 export * from './types';

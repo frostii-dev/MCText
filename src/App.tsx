@@ -44,6 +44,21 @@ export default function App() {
     addExclusion,
     updateExclusion,
     removeExclusion,
+    keyPathFilter,
+    setKeyPathFilterMode,
+    addKeyPathRule,
+    updateKeyPathRule,
+    removeKeyPathRule,
+    availableKeyPaths,
+    allPresets,
+    activePresetId,
+    isPresetModified,
+    applyPreset,
+    saveCustomPreset,
+    updateCustomPreset,
+    deleteCustomPreset,
+    previewOpen,
+    setPreviewOpen,
     autoConvert,
     setAutoConvert,
     wrapText,
@@ -219,6 +234,37 @@ export default function App() {
           onAddExclusion={addExclusion}
           onUpdateExclusion={updateExclusion}
           onRemoveExclusion={removeExclusion}
+          keyPathFilter={keyPathFilter}
+          availableKeyPaths={availableKeyPaths}
+          onKeyPathModeChange={setKeyPathFilterMode}
+          onAddKeyPathRule={addKeyPathRule}
+          onUpdateKeyPathRule={updateKeyPathRule}
+          onRemoveKeyPathRule={removeKeyPathRule}
+          presets={allPresets}
+          activePresetId={activePresetId}
+          isPresetModified={isPresetModified}
+          onApplyPreset={(id) => {
+            const applied = applyPreset(id);
+            if (applied) {
+              toast.success(`Applied preset "${applied.name}".`);
+            }
+          }}
+          onSavePreset={(name) => {
+            const created = saveCustomPreset(name);
+            if (created) {
+              toast.success(`Saved preset "${created.name}".`);
+            }
+          }}
+          onUpdateCustomPreset={(id) => {
+            const updated = updateCustomPreset(id);
+            if (updated) {
+              toast.success(`Updated preset "${updated.name}".`);
+            }
+          }}
+          onDeleteCustomPreset={(id) => {
+            deleteCustomPreset(id);
+            toast.success('Deleted custom preset.');
+          }}
           autoConvert={autoConvert}
           onAutoConvertChange={setAutoConvert}
           wrapText={wrapText}
@@ -257,6 +303,7 @@ export default function App() {
             variant="output"
             value={output}
             language={language}
+            format={format}
             extension={extension}
             fontSize={fontSize}
             wrapText={wrapText}
@@ -266,6 +313,8 @@ export default function App() {
             mode={mode}
             syncScroll={syncScroll}
             onToggleSyncScroll={() => setSyncScroll((prev) => !prev)}
+            previewOpen={previewOpen}
+            onTogglePreview={() => setPreviewOpen((prev) => !prev)}
             isDirty={isDirty}
           />
         </main>

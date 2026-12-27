@@ -1,18 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  DEFAULT_KEY_PATH_FILTER,
   DEFAULT_PROTECTION_RULES,
   EMPTY_STATS,
   convertByFormat,
+  extractConfigKeyPaths,
   normalizeFormat,
   type ConfigFormat,
   type ConversionError,
+  type ConversionPreset,
   type ConversionStats,
   type ExclusionRule,
   type FileExtension,
+  type KeyPathFilterConfig,
+  type KeyPathFilterMode,
+  type KeyPathRule,
   type ProtectionRuleKey,
   type ProtectionRules,
   type TransformMode,
 } from '../conversion/engine';
+import {
+  BUILT_IN_PRESETS,
+  cloneKeyPathFilter,
+  clonePresetSnapshot,
+  doesStateMatchPreset,
+} from '../lib/presets';
 import { getSampleConfig } from '../lib/samples';
 import {
   loadSessionState,
@@ -28,6 +40,10 @@ interface InitialEditorState {
   rules: ProtectionRules;
   mode: TransformMode;
   exclusions: ExclusionRule[];
+  keyPathFilter: KeyPathFilterConfig;
+  customPresets: ConversionPreset[];
+  activePresetId: string | null;
+  previewOpen: boolean;
   autoConvert: boolean;
   wrapText: boolean;
   fontSize: number;
@@ -35,11 +51,11 @@ interface InitialEditorState {
   stats: ConversionStats;
 }
 
-function createExclusionId(): string {
+function createEntityId(prefix: string): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
+    return `${prefix}-${crypto.randomUUID()}`;
   }
-  return `excl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function buildInitialState(): InitialEditorState {
@@ -51,6 +67,7 @@ function buildInitialState(): InitialEditorState {
         rules: saved.rules,
         mode: saved.mode,
         exclusions: saved.exclusions,
+        keyPathFilter: saved.keyPathFilter,
       });
       return {
         extension: saved.extension,
@@ -60,6 +77,10 @@ function buildInitialState(): InitialEditorState {
         rules: saved.rules,
         mode: saved.mode,
         exclusions: saved.exclusions,
+        keyPathFilter: saved.keyPathFilter,
+        customPresets: saved.presets,
+        activePresetId: saved.activePresetId,
+        previewOpen: saved.previewOpen,
         autoConvert: saved.autoConvert,
         wrapText: saved.wrapText,
         fontSize: saved.fontSize,
@@ -76,6 +97,10 @@ function buildInitialState(): InitialEditorState {
       rules: saved.rules,
       mode: saved.mode,
       exclusions: saved.exclusions,
+      keyPathFilter: saved.keyPathFilter,
+      customPresets: saved.presets,
+      activePresetId: saved.activePresetId,
+      previewOpen: saved.previewOpen,
       autoConvert: saved.autoConvert,
       wrapText: saved.wrapText,
       fontSize: saved.fontSize,
@@ -89,11 +114,13 @@ function buildInitialState(): InitialEditorState {
   const defaultRules: ProtectionRules = { ...DEFAULT_PROTECTION_RULES };
   const defaultMode: TransformMode = 'smallCaps';
   const defaultExclusions: ExclusionRule[] = [];
+  const defaultKeyPathFilter: KeyPathFilterConfig = cloneKeyPathFilter(DEFAULT_KEY_PATH_FILTER);
   const defaultInput = getSampleConfig(defaultFormat);
   const initialResult = convertByFormat(defaultInput, defaultFormat, {
     rules: defaultRules,
     mode: defaultMode,
     exclusions: defaultExclusions,
+    keyPathFilter: defaultKeyPathFilter,
   });
 
   return {
@@ -104,6 +131,10 @@ function buildInitialState(): InitialEditorState {
     rules: defaultRules,
     mode: defaultMode,
     exclusions: defaultExclusions,
+    keyPathFilter: defaultKeyPathFilter,
+    customPresets: [],
+    activePresetId: 'builtin-default-safe',
+    previewOpen: true,
     autoConvert: true,
     wrapText: false,
     fontSize: 13,
@@ -130,6 +161,10 @@ export function useConversion() {
   const [rules, setRules] = useState<ProtectionRules>(initial.rules);
   const [mode, setMode] = useState<TransformMode>(initial.mode);
   const [exclusions, setExclusions] = useState<ExclusionRule[]>(initial.exclusions);
+  const [keyPathFilter, setKeyPathFilter] = useState<KeyPathFilterConfig>(initial.keyPathFilter);
+  const [customPresets, setCustomPresets] = useState<ConversionPreset[]>(initial.customPresets);
+  const [activePresetId, setActivePresetId] = useState<string | null>(initial.activePresetId);
+  const [previewOpen, setPreviewOpen] = useState<boolean>(initial.previewOpen);
   const [autoConvert, setAutoConvert] = useState<boolean>(initial.autoConvert);
   const [wrapText, setWrapText] = useState<boolean>(initial.wrapText);
   const [fontSize, setFontSize] = useState<number>(initial.fontSize);
@@ -148,6 +183,10 @@ export function useConversion() {
     rules: initial.rules,
     mode: initial.mode,
     exclusions: initial.exclusions,
+    keyPathFilter: initial.keyPathFilter,
+    presets: initial.customPresets,
+    activePresetId: initial.activePresetId,
+    previewOpen: initial.previewOpen,
     importedFilename: initial.importedFilename,
   });
 
@@ -162,6 +201,10 @@ export function useConversion() {
       rules,
       mode,
       exclusions,
+      keyPathFilter,
+      presets: customPresets,
+      activePresetId,
+      previewOpen,
       importedFilename,
     };
   }, [
@@ -174,6 +217,10 @@ export function useConversion() {
     rules,
     mode,
     exclusions,
+    keyPathFilter,
+    customPresets,
+    activePresetId,
+    previewOpen,
     importedFilename,
   ]);
 
@@ -190,6 +237,10 @@ export function useConversion() {
         rules,
         mode,
         exclusions,
+        keyPathFilter,
+        presets: customPresets,
+        activePresetId,
+        previewOpen,
         importedFilename,
       });
     }, 250);
@@ -205,6 +256,10 @@ export function useConversion() {
     rules,
     mode,
     exclusions,
+    keyPathFilter,
+    customPresets,
+    activePresetId,
+    previewOpen,
     importedFilename,
   ]);
 
@@ -227,12 +282,14 @@ export function useConversion() {
       targetFormat: ConfigFormat,
       activeRules: ProtectionRules,
       activeMode: TransformMode,
-      activeExclusions: ExclusionRule[]
+      activeExclusions: ExclusionRule[],
+      activeKeyPathFilter: KeyPathFilterConfig
     ) => {
       const result = convertByFormat(source, targetFormat, {
         rules: activeRules,
         mode: activeMode,
         exclusions: activeExclusions,
+        keyPathFilter: activeKeyPathFilter,
       });
 
       if (result.ok) {
@@ -251,10 +308,10 @@ export function useConversion() {
   );
 
   const runConversion = useCallback(() => {
-    return executeConversion(input, format, rules, mode, exclusions);
-  }, [executeConversion, input, format, rules, mode, exclusions]);
+    return executeConversion(input, format, rules, mode, exclusions, keyPathFilter);
+  }, [executeConversion, input, format, rules, mode, exclusions, keyPathFilter]);
 
-  // Debounced auto-convert whenever input, canonical format, rules, mode, or exclusions change.
+  // Debounced auto-convert whenever input, canonical format, rules, mode, exclusions, or key paths change.
   useEffect(() => {
     if (isFirstAutoRunRef.current) {
       isFirstAutoRunRef.current = false;
@@ -267,11 +324,31 @@ export function useConversion() {
     }
 
     const timer = window.setTimeout(() => {
-      executeConversion(input, format, rules, mode, exclusions);
+      executeConversion(input, format, rules, mode, exclusions, keyPathFilter);
     }, 220);
 
     return () => window.clearTimeout(timer);
-  }, [input, format, rules, mode, exclusions, autoConvert, executeConversion]);
+  }, [input, format, rules, mode, exclusions, keyPathFilter, autoConvert, executeConversion]);
+
+  const availableKeyPaths = useMemo(
+    () => extractConfigKeyPaths(input, format),
+    [input, format]
+  );
+
+  const allPresets = useMemo(
+    () => [...BUILT_IN_PRESETS, ...customPresets],
+    [customPresets]
+  );
+
+  const activePreset = useMemo(
+    () => (activePresetId ? allPresets.find((p) => p.id === activePresetId) ?? null : null),
+    [allPresets, activePresetId]
+  );
+
+  const isPresetModified = useMemo(() => {
+    if (!activePreset) return false;
+    return !doesStateMatchPreset({ mode, rules, exclusions, keyPathFilter }, activePreset);
+  }, [activePreset, mode, rules, exclusions, keyPathFilter]);
 
   const toggleRule = useCallback((key: ProtectionRuleKey) => {
     setRules((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -293,7 +370,7 @@ export function useConversion() {
   }, []);
 
   const addExclusion = useCallback((): string => {
-    const id = createExclusionId();
+    const id = createEntityId('excl');
     setExclusions((prev) => [
       ...prev,
       {
@@ -317,6 +394,118 @@ export function useConversion() {
 
   const removeExclusion = useCallback((id: string) => {
     setExclusions((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const setKeyPathFilterMode = useCallback((nextMode: KeyPathFilterMode) => {
+    setKeyPathFilter((prev) => ({ ...prev, mode: nextMode }));
+  }, []);
+
+  const addKeyPathRule = useCallback((pattern = ''): string => {
+    const id = createEntityId('kp');
+    setKeyPathFilter((prev) => ({
+      ...prev,
+      rules: [
+        ...prev.rules,
+        {
+          id,
+          pattern,
+          enabled: true,
+        },
+      ],
+    }));
+    return id;
+  }, []);
+
+  const updateKeyPathRule = useCallback(
+    (id: string, patch: Partial<Pick<KeyPathRule, 'pattern' | 'enabled'>>) => {
+      setKeyPathFilter((prev) => ({
+        ...prev,
+        rules: prev.rules.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+      }));
+    },
+    []
+  );
+
+  const removeKeyPathRule = useCallback((id: string) => {
+    setKeyPathFilter((prev) => ({
+      ...prev,
+      rules: prev.rules.filter((item) => item.id !== id),
+    }));
+  }, []);
+
+  const applyPreset = useCallback(
+    (presetId: string): ConversionPreset | null => {
+      const target = [...BUILT_IN_PRESETS, ...customPresets].find((p) => p.id === presetId);
+      if (!target) return null;
+      const snapshot = clonePresetSnapshot(target);
+      setMode(snapshot.mode);
+      setRules(snapshot.rules);
+      setExclusions(snapshot.exclusions);
+      setKeyPathFilter(snapshot.keyPathFilter);
+      setActivePresetId(target.id);
+      return target;
+    },
+    [customPresets]
+  );
+
+  const saveCustomPreset = useCallback(
+    (rawName: string): ConversionPreset | null => {
+      const trimmed = rawName.trim();
+      if (!trimmed) return null;
+      const id = createEntityId('preset');
+      const snapshot = clonePresetSnapshot({
+        id,
+        name: trimmed,
+        mode,
+        rules,
+        exclusions,
+        keyPathFilter,
+      });
+      const created: ConversionPreset = {
+        id,
+        name: trimmed,
+        builtIn: false,
+        ...snapshot,
+      };
+      setCustomPresets((prev) => [...prev, created]);
+      setActivePresetId(id);
+      return created;
+    },
+    [mode, rules, exclusions, keyPathFilter]
+  );
+
+  const updateCustomPreset = useCallback(
+    (presetId: string): ConversionPreset | null => {
+      let updatedPreset: ConversionPreset | null = null;
+      const snapshot = clonePresetSnapshot({
+        id: presetId,
+        name: '',
+        mode,
+        rules,
+        exclusions,
+        keyPathFilter,
+      });
+      setCustomPresets((prev) =>
+        prev.map((item) => {
+          if (item.id !== presetId || item.builtIn) return item;
+          updatedPreset = {
+            ...item,
+            ...snapshot,
+          };
+          return updatedPreset;
+        })
+      );
+      if (updatedPreset) {
+        setActivePresetId(presetId);
+      }
+      return updatedPreset;
+    },
+    [mode, rules, exclusions, keyPathFilter]
+  );
+
+  const deleteCustomPreset = useCallback((presetId: string) => {
+    setCustomPresets((prev) => prev.filter((item) => item.id !== presetId));
+    setActivePresetId((prev) => (prev === presetId ? null : prev));
   }, []);
 
   const clearAll = useCallback(() => {
@@ -343,12 +532,12 @@ export function useConversion() {
       setInput(sample);
       setImportedFilename(null);
       if (autoConvert) {
-        executeConversion(sample, targetFormat, rules, mode, exclusions);
+        executeConversion(sample, targetFormat, rules, mode, exclusions, keyPathFilter);
       } else {
         setIsDirty(true);
       }
     },
-    [autoConvert, executeConversion, rules, mode, exclusions]
+    [autoConvert, executeConversion, rules, mode, exclusions, keyPathFilter]
   );
 
   const importContent = useCallback(
@@ -361,12 +550,12 @@ export function useConversion() {
         setExtension(detectedExt);
       }
       if (autoConvert) {
-        executeConversion(content, targetFormat, rules, mode, exclusions);
+        executeConversion(content, targetFormat, rules, mode, exclusions, keyPathFilter);
       } else {
         setIsDirty(true);
       }
     },
-    [autoConvert, executeConversion, extension, format, rules, mode, exclusions]
+    [autoConvert, executeConversion, extension, format, rules, mode, exclusions, keyPathFilter]
   );
 
   return {
@@ -387,6 +576,22 @@ export function useConversion() {
     addExclusion,
     updateExclusion,
     removeExclusion,
+    keyPathFilter,
+    setKeyPathFilterMode,
+    addKeyPathRule,
+    updateKeyPathRule,
+    removeKeyPathRule,
+    availableKeyPaths,
+    allPresets,
+    activePreset,
+    activePresetId,
+    isPresetModified,
+    applyPreset,
+    saveCustomPreset,
+    updateCustomPreset,
+    deleteCustomPreset,
+    previewOpen,
+    setPreviewOpen,
     autoConvert,
     setAutoConvert,
     wrapText,

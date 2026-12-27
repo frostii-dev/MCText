@@ -41,7 +41,7 @@ export function ConversionRules({
       <DropdownMenuTrigger asChild>
         <Button
           variant="secondary"
-          className="gap-1.5"
+          className="gap-1.5 px-2"
           aria-label={`Conversion Rules (${enabledCount} of ${totalCount} active)`}
         >
           <ShieldCheck className="h-3.5 w-3.5 text-lime-400" />

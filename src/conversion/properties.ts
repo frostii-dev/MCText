@@ -1,3 +1,4 @@
+import { shouldConvertKeyPath } from './keyPaths';
 import { convertProtectedText } from './protection';
 import { EMPTY_STATS, type ConversionOptions, type ConversionResult } from './types';
 
@@ -169,6 +170,20 @@ function findPropertiesSeparator(line: string): { keyEnd: number; valueStart: nu
   return null;
 }
 
+function unescapePropertiesKey(rawKey: string): string {
+  return rawKey.replace(/\\(.)/g, '$1').trim();
+}
+
+function getPropertiesPathSegments(rawKey: string): string[] {
+  const clean = unescapePropertiesKey(rawKey);
+  if (!clean) return [];
+  if (clean.includes('.')) {
+    const parts = clean.split('.').filter((part) => part.length > 0);
+    return parts.length > 0 ? parts : [clean];
+  }
+  return [clean];
+}
+
 export function convertProperties(input: string, options: ConversionOptions): ConversionResult {
   if (input.length === 0) {
     return {
@@ -184,6 +199,7 @@ export function convertProperties(input: string, options: ConversionOptions): Co
   let stringsScanned = 0;
   let stringsConverted = 0;
   let protectedTokens = 0;
+  let stringsSkippedByPath = 0;
 
   let i = 0;
   while (i < lines.length) {
@@ -218,6 +234,7 @@ export function convertProperties(input: string, options: ConversionOptions): Co
 
     const prefix = current.text.slice(0, sep.valueStart);
     const firstRawValue = current.text.slice(sep.valueStart);
+    const pathSegments = getPropertiesPathSegments(current.text.slice(0, sep.keyEnd));
 
     // Check continuation lines if first line ends with an odd number of backslashes.
     const rawValueLines: Array<{
@@ -272,6 +289,13 @@ export function convertProperties(input: string, options: ConversionOptions): Co
       }
 
       stringsScanned++;
+      if (!shouldConvertKeyPath(pathSegments, options.keyPathFilter)) {
+        stringsSkippedByPath++;
+        output += current.text + current.ending;
+        i++;
+        continue;
+      }
+
       const converted = convertPropertiesValueText(firstRawValue, options);
       protectedTokens += converted.protectedCount;
       if (converted.value !== firstRawValue) {
@@ -284,6 +308,17 @@ export function convertProperties(input: string, options: ConversionOptions): Co
 
     // Multi-line continued property value: convert each segment preserving line breaks & leading indent.
     stringsScanned++;
+    if (!shouldConvertKeyPath(pathSegments, options.keyPathFilter)) {
+      stringsSkippedByPath++;
+      output += prefix;
+      for (let k = 0; k < rawValueLines.length; k++) {
+        const seg = rawValueLines[k];
+        output += seg.text + seg.ending;
+      }
+      i++;
+      continue;
+    }
+
     let anyChanged = false;
     output += prefix;
     for (let k = 0; k < rawValueLines.length; k++) {
@@ -306,10 +341,15 @@ export function convertProperties(input: string, options: ConversionOptions): Co
     i++;
   }
 
+  const stats =
+    stringsSkippedByPath > 0
+      ? { stringsScanned, stringsConverted, protectedTokens, stringsSkippedByPath }
+      : { stringsScanned, stringsConverted, protectedTokens };
+
   return {
     ok: true,
     output,
     error: null,
-    stats: { stringsScanned, stringsConverted, protectedTokens },
+    stats,
   };
 }

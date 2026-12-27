@@ -1,6 +1,38 @@
-import { isPair, isScalar, parseDocument, visit } from 'yaml';
+import { isMap, isPair, isScalar, isSeq, parseDocument } from 'yaml';
+import { shouldConvertKeyPath, type PathSegment } from './keyPaths';
 import { convertProtectedText } from './protection';
 import { EMPTY_STATS, type ConversionOptions, type ConversionResult } from './types';
+
+function walkYamlNode(
+  node: unknown,
+  pathSegments: PathSegment[],
+  onStringScalar: (node: { value: unknown }, path: PathSegment[]) => void
+): void {
+  if (isMap(node)) {
+    for (const item of node.items) {
+      if (isPair(item)) {
+        const keyName =
+          isScalar(item.key) && item.key.value !== null && item.key.value !== undefined
+            ? String(item.key.value)
+            : null;
+        const nextPath = keyName !== null ? [...pathSegments, keyName] : pathSegments;
+        walkYamlNode(item.value, nextPath, onStringScalar);
+      }
+    }
+    return;
+  }
+
+  if (isSeq(node)) {
+    for (let i = 0; i < node.items.length; i++) {
+      walkYamlNode(node.items[i], [...pathSegments, i], onStringScalar);
+    }
+    return;
+  }
+
+  if (isScalar(node) && typeof node.value === 'string') {
+    onStringScalar(node, pathSegments);
+  }
+}
 
 export function convertYaml(input: string, options: ConversionOptions): ConversionResult {
   if (input.trim().length === 0) {
@@ -42,24 +74,17 @@ export function convertYaml(input: string, options: ConversionOptions): Conversi
   let stringsScanned = 0;
   let stringsConverted = 0;
   let protectedTokens = 0;
+  let stringsSkippedByPath = 0;
 
-  visit(doc, {
-    Scalar(_key, node, path) {
-      if (!isScalar(node)) return;
-
-      // Never convert map keys (only values).
-      const parent = path[path.length - 1];
-      if (isPair(parent) && parent.key === node) {
-        return;
-      }
-
-      // Only convert genuine string values; skip numbers, booleans, null, etc.
-      if (typeof node.value !== 'string') {
-        return;
-      }
-
-      const original = node.value;
+  if (doc.contents) {
+    walkYamlNode(doc.contents, [], (node, pathSegments) => {
+      const original = node.value as string;
       stringsScanned++;
+
+      if (!shouldConvertKeyPath(pathSegments, options.keyPathFilter)) {
+        stringsSkippedByPath++;
+        return;
+      }
 
       const converted = convertProtectedText(
         original,
@@ -73,8 +98,13 @@ export function convertYaml(input: string, options: ConversionOptions): Conversi
         stringsConverted++;
         node.value = converted.value;
       }
-    },
-  });
+    });
+  }
+
+  const stats =
+    stringsSkippedByPath > 0
+      ? { stringsScanned, stringsConverted, protectedTokens, stringsSkippedByPath }
+      : { stringsScanned, stringsConverted, protectedTokens };
 
   // If no string value changed, return original input verbatim to preserve exact whitespace.
   if (stringsConverted === 0) {
@@ -82,7 +112,7 @@ export function convertYaml(input: string, options: ConversionOptions): Conversi
       ok: true,
       output: input,
       error: null,
-      stats: { stringsScanned, stringsConverted, protectedTokens },
+      stats,
     };
   }
 
@@ -102,6 +132,6 @@ export function convertYaml(input: string, options: ConversionOptions): Conversi
     ok: true,
     output,
     error: null,
-    stats: { stringsScanned, stringsConverted, protectedTokens },
+    stats,
   };
 }

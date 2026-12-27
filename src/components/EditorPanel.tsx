@@ -5,11 +5,17 @@ import {
   Link2,
   Link2Off,
   Lock,
+  MessageSquare,
   Upload,
 } from 'lucide-react';
 import * as monaco from 'monaco-editor';
 import React, { useEffect, useRef, useState } from 'react';
-import type { ConversionError, ConversionStats, TransformMode } from '../conversion/types';
+import type {
+  ConfigFormat,
+  ConversionError,
+  ConversionStats,
+  TransformMode,
+} from '../conversion/types';
 import { TRANSFORM_MODES } from '../conversion/types';
 import {
   EDITOR_FONT_FAMILY,
@@ -17,6 +23,7 @@ import {
   ensureMonacoConfigured,
   remeasureAndLayoutMonacoEditors,
 } from '../lib/monacoSetup';
+import { MinecraftPreviewDrawer } from './MinecraftPreviewDrawer';
 import { Button } from './ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
@@ -26,6 +33,7 @@ interface EditorPanelProps {
   variant: 'input' | 'output';
   value: string;
   language: 'json' | 'yaml' | 'ini';
+  format?: ConfigFormat;
   extension: string;
   fontSize: number;
   wrapText: boolean;
@@ -40,6 +48,8 @@ interface EditorPanelProps {
   mode?: TransformMode;
   syncScroll?: boolean;
   onToggleSyncScroll?: () => void;
+  previewOpen?: boolean;
+  onTogglePreview?: () => void;
   isDirty?: boolean;
 }
 
@@ -47,6 +57,7 @@ export function EditorPanel({
   variant,
   value,
   language,
+  format = 'yaml',
   extension,
   fontSize,
   wrapText,
@@ -61,6 +72,8 @@ export function EditorPanel({
   mode,
   syncScroll,
   onToggleSyncScroll,
+  previewOpen = false,
+  onTogglePreview,
   isDirty,
 }: EditorPanelProps) {
   const isInput = variant === 'input';
@@ -101,7 +114,7 @@ export function EditorPanel({
       editor.layout();
     });
     return () => window.cancelAnimationFrame(rafId);
-  }, [fontSize, wrapText, language, isInput, error]);
+  }, [fontSize, wrapText, language, isInput, error, previewOpen]);
 
   const handleMount: OnMount = (editorInstance) => {
     editorRef.current = editorInstance;
@@ -259,12 +272,38 @@ export function EditorPanel({
               {stats && stats.stringsScanned > 0 && !error && (
                 <span className="hidden text-[11px] text-zinc-400 tabular-nums md:inline whitespace-nowrap">
                   {stats.stringsConverted} converted · {stats.protectedTokens} protected
+                  {stats.stringsSkippedByPath && stats.stringsSkippedByPath > 0
+                    ? ` · ${stats.stringsSkippedByPath} skipped`
+                    : ''}
                 </span>
               )}
               {isDirty && !error && (
                 <span className="text-[11px] text-amber-400 whitespace-nowrap">
                   Outdated
                 </span>
+              )}
+              {onTogglePreview && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={onTogglePreview}
+                      aria-label={previewOpen ? 'Hide In-Game Preview' : 'Show In-Game Preview'}
+                      aria-expanded={previewOpen}
+                      className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors duration-150 cursor-pointer ${
+                        previewOpen
+                          ? 'border border-lime-400/35 bg-lime-400/15 text-lime-300 hover:bg-lime-400/20'
+                          : 'border border-zinc-800 bg-zinc-950/60 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100'
+                      }`}
+                    >
+                      <MessageSquare className="h-3 w-3" />
+                      <span>Preview</span>
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {previewOpen ? 'Collapse in-game chat preview' : 'Expand in-game chat preview'}
+                  </TooltipContent>
+                </Tooltip>
               )}
               {onToggleSyncScroll && (
                 <Tooltip>
@@ -428,6 +467,16 @@ export function EditorPanel({
           </div>
         )}
       </div>
+
+      {!isInput && (
+        <MinecraftPreviewDrawer
+          output={value}
+          format={format}
+          isOpen={previewOpen}
+          hasError={Boolean(error)}
+          onCollapse={() => onTogglePreview?.()}
+        />
+      )}
 
       {/* Minimal quiet footer line count (real data only) */}
       <div

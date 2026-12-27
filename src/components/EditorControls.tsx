@@ -55,8 +55,8 @@ export function EditorControls({
                 aria-label="Convert"
                 className={
                   autoConvert
-                    ? 'relative h-full rounded-l-[5px] rounded-r-none border-0 bg-transparent px-2.5 text-xs font-medium text-zinc-500 shadow-none transition-colors active:scale-100 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0 disabled:opacity-80'
-                    : 'relative h-full rounded-l-[5px] rounded-r-none border-0 px-2.5 text-xs font-semibold shadow-none transition-colors active:scale-100 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0'
+                    ? 'relative h-full rounded-l-[5px] rounded-r-none border-0 bg-transparent px-2 text-xs font-medium text-zinc-500 shadow-none transition-colors active:scale-100 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0 disabled:opacity-80'
+                    : 'relative h-full rounded-l-[5px] rounded-r-none border-0 px-2 text-xs font-semibold shadow-none transition-colors active:scale-100 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0'
                 }
               >
                 <ArrowRightLeft className="h-3.5 w-3.5" />
@@ -91,8 +91,8 @@ export function EditorControls({
               onClick={() => onAutoConvertChange(!autoConvert)}
               className={
                 autoConvert
-                  ? 'h-full rounded-r-[5px] rounded-l-none border-0 bg-lime-400/15 px-2.5 text-xs font-medium text-lime-300 shadow-none transition-colors hover:bg-lime-400/20 hover:text-lime-200 active:bg-lime-400/25 active:scale-100 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0'
-                  : 'h-full rounded-r-[5px] rounded-l-none border-0 bg-transparent px-2.5 text-xs font-medium text-zinc-400 shadow-none transition-colors hover:bg-zinc-800/70 hover:text-zinc-100 active:scale-100 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0'
+                  ? 'h-full rounded-r-[5px] rounded-l-none border-0 bg-lime-400/15 px-2 text-xs font-medium text-lime-300 shadow-none transition-colors hover:bg-lime-400/20 hover:text-lime-200 active:bg-lime-400/25 active:scale-100 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0'
+                  : 'h-full rounded-r-[5px] rounded-l-none border-0 bg-transparent px-2 text-xs font-medium text-zinc-400 shadow-none transition-colors hover:bg-zinc-800/70 hover:text-zinc-100 active:scale-100 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0'
               }
             >
               <RefreshCw className="h-3.5 w-3.5" />
@@ -115,16 +115,17 @@ export function EditorControls({
             type="button"
             variant={wrapText ? 'secondary' : 'outline'}
             size="default"
+            aria-label="Wrap Text"
             aria-pressed={wrapText}
             onClick={() => onWrapTextChange(!wrapText)}
             className={
               wrapText
-                ? 'border-zinc-700 bg-zinc-800 text-zinc-100 hover:bg-zinc-700/90'
-                : 'text-zinc-400 hover:text-zinc-100'
+                ? 'px-2 border-zinc-700 bg-zinc-800 text-zinc-100 hover:bg-zinc-700/90'
+                : 'px-2 text-zinc-400 hover:text-zinc-100'
             }
           >
             <WrapText className="h-3.5 w-3.5" />
-            <span>Wrap Text</span>
+            <span>Wrap</span>
           </Button>
         </TooltipTrigger>
         <TooltipContent>Toggle word wrapping in both editors</TooltipContent>
@@ -136,7 +137,7 @@ export function EditorControls({
       >
         <SelectTrigger
           aria-label="Editor Font Size"
-          className="w-[74px] tabular-nums"
+          className="w-[68px] px-2 tabular-nums"
         >
           <SelectValue>{fontSize}px</SelectValue>
         </SelectTrigger>

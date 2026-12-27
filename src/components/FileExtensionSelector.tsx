@@ -18,7 +18,7 @@ export function FileExtensionSelector({ value, onChange }: FileExtensionSelector
     <Select value={value} onValueChange={(next) => onChange(next as FileExtension)}>
       <SelectTrigger
         aria-label="File Extension"
-        className="w-[122px] font-mono text-xs"
+        className="w-[104px] px-2 font-mono text-xs"
       >
         <div className="flex items-center gap-1.5 truncate">
           <FileCode2 className="h-3.5 w-3.5 text-zinc-400 shrink-0" />

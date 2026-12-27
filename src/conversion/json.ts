@@ -6,6 +6,7 @@ import {
   type Node,
   type ParseError,
 } from 'jsonc-parser';
+import { shouldConvertKeyPath, type PathSegment } from './keyPaths';
 import { convertProtectedText } from './protection';
 import { EMPTY_STATS, type ConversionOptions, type ConversionResult } from './types';
 
@@ -27,21 +28,34 @@ function collectStringValueEdits(
   input: string,
   options: ConversionOptions,
   edits: Edit[],
-  counters: { stringsScanned: number; stringsConverted: number; protectedTokens: number }
+  counters: {
+    stringsScanned: number;
+    stringsConverted: number;
+    protectedTokens: number;
+    stringsSkippedByPath: number;
+  },
+  pathSegments: PathSegment[] = []
 ): void {
   if (node.type === 'object' && node.children) {
     for (const prop of node.children) {
       // prop.children[0] is the key (never modify); prop.children[1] is the value.
       if (prop.type === 'property' && prop.children && prop.children.length >= 2) {
-        collectStringValueEdits(prop.children[1], input, options, edits, counters);
+        const keyNode = prop.children[0];
+        const keyName =
+          keyNode.type === 'string' && typeof keyNode.value === 'string' ? keyNode.value : null;
+        const nextPath = keyName !== null ? [...pathSegments, keyName] : pathSegments;
+        collectStringValueEdits(prop.children[1], input, options, edits, counters, nextPath);
       }
     }
     return;
   }
 
   if (node.type === 'array' && node.children) {
-    for (const item of node.children) {
-      collectStringValueEdits(item, input, options, edits, counters);
+    for (let i = 0; i < node.children.length; i++) {
+      collectStringValueEdits(node.children[i], input, options, edits, counters, [
+        ...pathSegments,
+        i,
+      ]);
     }
     return;
   }
@@ -50,6 +64,11 @@ function collectStringValueEdits(
     const rawToken = input.slice(node.offset, node.offset + node.length);
     const decoded = JSON.parse(rawToken) as string;
     counters.stringsScanned++;
+
+    if (!shouldConvertKeyPath(pathSegments, options.keyPathFilter)) {
+      counters.stringsSkippedByPath++;
+      return;
+    }
 
     const converted = convertProtectedText(
       decoded,
@@ -135,15 +154,25 @@ export function convertJson(input: string, options: ConversionOptions): Conversi
     stringsScanned: 0,
     stringsConverted: 0,
     protectedTokens: 0,
+    stringsSkippedByPath: 0,
   };
 
   collectStringValueEdits(tree, input, options, edits, counters);
 
   const output = edits.length > 0 ? applyEdits(input, edits) : input;
+  const stats =
+    counters.stringsSkippedByPath > 0
+      ? counters
+      : {
+          stringsScanned: counters.stringsScanned,
+          stringsConverted: counters.stringsConverted,
+          protectedTokens: counters.protectedTokens,
+        };
+
   return {
     ok: true,
     output,
     error: null,
-    stats: counters,
+    stats,
   };
 }

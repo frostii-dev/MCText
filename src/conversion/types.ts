@@ -126,10 +126,39 @@ export interface ExclusionRule {
   enabled: boolean;
 }
 
+export type KeyPathFilterMode = 'exclude' | 'include';
+
+export interface KeyPathRule {
+  id: string;
+  pattern: string;
+  enabled: boolean;
+}
+
+export interface KeyPathFilterConfig {
+  mode: KeyPathFilterMode;
+  rules: KeyPathRule[];
+}
+
+export const DEFAULT_KEY_PATH_FILTER: KeyPathFilterConfig = {
+  mode: 'exclude',
+  rules: [],
+};
+
+export interface ConversionPreset {
+  id: string;
+  name: string;
+  builtIn?: boolean;
+  mode: TransformMode;
+  rules: ProtectionRules;
+  exclusions: ExclusionRule[];
+  keyPathFilter: KeyPathFilterConfig;
+}
+
 export interface ConversionOptions {
   rules: ProtectionRules;
   mode: TransformMode;
   exclusions?: ExclusionRule[];
+  keyPathFilter?: KeyPathFilterConfig;
 }
 
 export interface ConversionError {
@@ -142,6 +171,7 @@ export interface ConversionStats {
   stringsScanned: number;
   stringsConverted: number;
   protectedTokens: number;
+  stringsSkippedByPath?: number;
 }
 
 export interface ConversionResult {

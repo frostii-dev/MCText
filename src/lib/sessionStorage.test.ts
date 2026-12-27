@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_PROTECTION_RULES } from '../conversion/types';
+import { DEFAULT_KEY_PATH_FILTER, DEFAULT_PROTECTION_RULES } from '../conversion/types';
 import {
   SESSION_STORAGE_KEY,
   SESSION_STORAGE_VERSION,
@@ -22,7 +22,7 @@ function createMemoryStorage(initial?: Record<string, string>): StorageLike {
   };
 }
 
-test('Session persistence saves and restores all editor state, settings, and exclusions', () => {
+test('Session persistence saves and restores all editor state, exclusions, key paths, presets, and preview state', () => {
   const storage = createMemoryStorage();
 
   const saved = saveSessionState(
@@ -43,6 +43,29 @@ test('Session persistence saves and restores all editor state, settings, and exc
         { id: 'ex-1', pattern: 'Minecraft Server', mode: 'exact', enabled: true },
         { id: 'ex-2', pattern: 'https?://\\S+', mode: 'regex', enabled: false },
       ],
+      keyPathFilter: {
+        mode: 'include',
+        rules: [
+          { id: 'kp-1', pattern: 'messages.**', enabled: true },
+          { id: 'kp-2', pattern: 'server-name', enabled: false },
+        ],
+      },
+      presets: [
+        {
+          id: 'custom-1',
+          name: 'My Server Preset',
+          builtIn: false,
+          mode: 'uppercase',
+          rules: { ...DEFAULT_PROTECTION_RULES, hexColors: false },
+          exclusions: [{ id: 'ex-p1', pattern: 'Hub', mode: 'exact', enabled: true }],
+          keyPathFilter: {
+            mode: 'exclude',
+            rules: [{ id: 'kp-p1', pattern: 'database.**', enabled: true }],
+          },
+        },
+      ],
+      activePresetId: 'custom-1',
+      previewOpen: false,
       importedFilename: 'messages.json',
     },
     storage
@@ -67,6 +90,18 @@ test('Session persistence saves and restores all editor state, settings, and exc
     { id: 'ex-1', pattern: 'Minecraft Server', mode: 'exact', enabled: true },
     { id: 'ex-2', pattern: 'https?://\\S+', mode: 'regex', enabled: false },
   ]);
+  assert.deepEqual(restored.keyPathFilter, {
+    mode: 'include',
+    rules: [
+      { id: 'kp-1', pattern: 'messages.**', enabled: true },
+      { id: 'kp-2', pattern: 'server-name', enabled: false },
+    ],
+  });
+  assert.equal(restored.presets.length, 1);
+  assert.equal(restored.presets[0].name, 'My Server Preset');
+  assert.equal(restored.presets[0].keyPathFilter.rules[0].pattern, 'database.**');
+  assert.equal(restored.activePresetId, 'custom-1');
+  assert.equal(restored.previewOpen, false);
   assert.equal(restored.importedFilename, 'messages.json');
 });
 
@@ -83,6 +118,10 @@ test('Cleared empty editor state persists without reverting to null or sample da
       rules: { ...DEFAULT_PROTECTION_RULES },
       mode: 'smallCaps',
       exclusions: [{ id: 'ex-1', pattern: 'KeepMe', mode: 'exact', enabled: true }],
+      keyPathFilter: { ...DEFAULT_KEY_PATH_FILTER, rules: [] },
+      presets: [],
+      activePresetId: null,
+      previewOpen: true,
       importedFilename: null,
     },
     storage
@@ -95,25 +134,23 @@ test('Cleared empty editor state persists without reverting to null or sample da
   assert.equal(restored.extension, '.properties');
   assert.equal(restored.exclusions.length, 1);
   assert.equal(restored.exclusions[0].pattern, 'KeepMe');
+  assert.equal(restored.previewOpen, true);
 });
 
-test('Malformed JSON, outdated schema version, malformed exclusions, removed extensions, and throwing storage recover safely', () => {
+test('Malformed JSON, outdated schema versions, malformed keyPaths/presets, and throwing storage recover safely', () => {
   // Malformed JSON
   const malformed = createMemoryStorage({ [SESSION_STORAGE_KEY]: '{not valid json' });
   assert.equal(loadSessionState(malformed), null);
 
-  // Outdated schema versions
-  const outdatedV0 = createMemoryStorage({
-    [SESSION_STORAGE_KEY]: JSON.stringify({ version: 0, input: 'old' }),
-  });
-  assert.equal(loadSessionState(outdatedV0), null);
+  // Outdated schema versions (v0, v1, v2)
+  for (const oldVersion of [0, 1, 2]) {
+    const outdated = createMemoryStorage({
+      [SESSION_STORAGE_KEY]: JSON.stringify({ version: oldVersion, input: 'old' }),
+    });
+    assert.equal(loadSessionState(outdated), null);
+  }
 
-  const outdatedV1 = createMemoryStorage({
-    [SESSION_STORAGE_KEY]: JSON.stringify({ version: 1, input: 'old' }),
-  });
-  assert.equal(loadSessionState(outdatedV1), null);
-
-  // Removed .ini extension, invalid font size, partial rules, and mixed valid/malformed exclusions
+  // Removed .ini extension, invalid font size, partial rules, and mixed valid/malformed exclusions/keyPaths/presets
   const legacyAndMixed = createMemoryStorage({
     [SESSION_STORAGE_KEY]: JSON.stringify({
       version: SESSION_STORAGE_VERSION,
@@ -130,6 +167,28 @@ test('Malformed JSON, outdated schema version, malformed exclusions, removed ext
         { id: '', pattern: 'ServerName', mode: 'exact', enabled: 'yes' },
         { id: 'good-regex', pattern: '\\b\\d{3,}\\b', mode: 'regex', enabled: false },
       ],
+      keyPathFilter: {
+        mode: 'invalid-mode',
+        rules: [
+          null,
+          { id: 'bad-kp', pattern: 42 },
+          { id: '', pattern: 'messages.*', enabled: 'yes' },
+          { id: 'kp-ok', pattern: 'motd', enabled: false },
+        ],
+      },
+      presets: [
+        null,
+        { id: 'no-name', name: '   ' },
+        {
+          id: 'p-valid',
+          name: '  BossBar  ',
+          mode: 'invalid-mode',
+          rules: { hexColors: false },
+          exclusions: [{ id: 'e1', pattern: 'Boss', mode: 'exact', enabled: true }],
+          keyPathFilter: { mode: 'include', rules: [{ id: 'k1', pattern: 'bossbar.**', enabled: true }] },
+        },
+      ],
+      previewOpen: 'invalid',
     }),
   });
   const sanitized = loadSessionState(legacyAndMixed);
@@ -142,6 +201,19 @@ test('Malformed JSON, outdated schema version, malformed exclusions, removed ext
     { id: 'excl-5', pattern: 'ServerName', mode: 'exact', enabled: true },
     { id: 'good-regex', pattern: '\\b\\d{3,}\\b', mode: 'regex', enabled: false },
   ]);
+  assert.deepEqual(sanitized.keyPathFilter, {
+    mode: 'exclude',
+    rules: [
+      { id: 'kp-3', pattern: 'messages.*', enabled: true },
+      { id: 'kp-ok', pattern: 'motd', enabled: false },
+    ],
+  });
+  assert.equal(sanitized.presets.length, 1);
+  assert.equal(sanitized.presets[0].name, 'BossBar');
+  assert.equal(sanitized.presets[0].mode, 'smallCaps');
+  assert.equal(sanitized.presets[0].rules.hexColors, false);
+  assert.equal(sanitized.presets[0].keyPathFilter.mode, 'include');
+  assert.equal(sanitized.previewOpen, true);
 
   // Storage that throws (e.g., quota exceeded / disabled)
   const throwingStorage: StorageLike = {
@@ -168,6 +240,10 @@ test('Malformed JSON, outdated schema version, malformed exclusions, removed ext
         rules: { ...DEFAULT_PROTECTION_RULES },
         mode: 'smallCaps',
         exclusions: [],
+        keyPathFilter: { ...DEFAULT_KEY_PATH_FILTER, rules: [] },
+        presets: [],
+        activePresetId: null,
+        previewOpen: true,
         importedFilename: null,
       },
       throwingStorage
