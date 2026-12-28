@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="MCText">
+  <title>MCText</title>
+  <!-- Pixel-grid-aligned (4-unit = 1px at 16x16) charcoal tile -->
+  <rect x="0" y="0" width="64" height="64" rx="14" fill="#111114" />
+  <!-- High-contrast bold braces -->
+  <path
+    d="M20 12 H16 V26 L10 32 L16 38 V52 H20"
+    fill="none"
+    stroke="#a3e635"
+    stroke-width="6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M44 12 H48 V26 L54 32 L48 38 V52 H44"
+    fill="none"
+    stroke="#a3e635"
+    stroke-width="6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Top input text bar (white) and bottom converted bar (lime) -->
+  <rect x="24" y="16" width="16" height="8" rx="4" fill="#f4f4f5" />
+  <rect x="24" y="40" width="16" height="8" rx="4" fill="#a3e635" />
+</svg>
