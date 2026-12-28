@@ -1,7 +1,9 @@
 import Editor, { type OnMount } from '@monaco-editor/react';
 import {
   AlertCircle,
+  Ban,
   FileText,
+  GitCompareArrows,
   Link2,
   Link2Off,
   Lock,
@@ -9,11 +11,13 @@ import {
   Upload,
 } from 'lucide-react';
 import * as monaco from 'monaco-editor';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { computeConfigDiff } from '../conversion/diff';
 import type {
   ConfigFormat,
   ConversionError,
   ConversionStats,
+  MonacoLanguage,
   TransformMode,
 } from '../conversion/types';
 import { TRANSFORM_MODES } from '../conversion/types';
@@ -32,7 +36,8 @@ ensureMonacoConfigured();
 interface EditorPanelProps {
   variant: 'input' | 'output';
   value: string;
-  language: 'json' | 'yaml' | 'ini';
+  inputValue?: string;
+  language: MonacoLanguage;
   format?: ConfigFormat;
   extension: string;
   fontSize: number;
@@ -42,20 +47,25 @@ interface EditorPanelProps {
   onImportClick?: () => void;
   onLoadSample?: () => void;
   onFileDrop?: (file: File) => void;
+  onQuickExclude?: (selectedText: string) => void;
   importedFilename?: string | null;
   error?: ConversionError | null;
   stats?: ConversionStats;
   mode?: TransformMode;
   syncScroll?: boolean;
   onToggleSyncScroll?: () => void;
+  diffHighlights?: boolean;
+  onToggleDiffHighlights?: () => void;
   previewOpen?: boolean;
   onTogglePreview?: () => void;
+  onJumpToLine?: (line: number) => void;
   isDirty?: boolean;
 }
 
 export function EditorPanel({
   variant,
   value,
+  inputValue = '',
   language,
   format = 'yaml',
   extension,
@@ -66,19 +76,25 @@ export function EditorPanel({
   onImportClick,
   onLoadSample,
   onFileDrop,
+  onQuickExclude,
   importedFilename,
   error,
   stats,
   mode,
   syncScroll,
   onToggleSyncScroll,
+  diffHighlights = true,
+  onToggleDiffHighlights,
   previewOpen = false,
   onTogglePreview,
+  onJumpToLine,
   isDirty,
 }: EditorPanelProps) {
   const isInput = variant === 'input';
   const [isDragging, setIsDragging] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
+  const [editorReady, setEditorReady] = useState(false);
+  const [selectedText, setSelectedText] = useState('');
   const [cursorPos, setCursorPos] = useState<{ line: number; column: number }>({
     line: 1,
     column: 1,
@@ -86,6 +102,12 @@ export function EditorPanel({
   const dragCounterRef = useRef(0);
   const editorContainerRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
+  const diffDecorationsRef = useRef<monaco.editor.IEditorDecorationsCollection | null>(null);
+  const onQuickExcludeRef = useRef(onQuickExclude);
+
+  useEffect(() => {
+    onQuickExcludeRef.current = onQuickExclude;
+  }, [onQuickExclude]);
 
   useEffect(() => {
     const container = editorContainerRef.current;
@@ -116,14 +138,109 @@ export function EditorPanel({
     return () => window.cancelAnimationFrame(rafId);
   }, [fontSize, wrapText, language, isInput, error, previewOpen]);
 
+  const diffResult = useMemo(() => {
+    if (isInput || !diffHighlights || error || !inputValue || !value) {
+      return null;
+    }
+    return computeConfigDiff(inputValue, value);
+  }, [isInput, diffHighlights, error, inputValue, value]);
+
+  useEffect(() => {
+    if (isInput || !editorReady) return;
+    const editor = editorRef.current;
+    if (!editor) return;
+
+    if (!diffDecorationsRef.current) {
+      diffDecorationsRef.current = editor.createDecorationsCollection([]);
+    }
+
+    if (!diffResult || (diffResult.changedLines.length === 0 && diffResult.inlineSpans.length === 0)) {
+      diffDecorationsRef.current.clear();
+      return;
+    }
+
+    const model = editor.getModel();
+    if (!model) return;
+    const maxLine = model.getLineCount();
+    const decorations: monaco.editor.IModelDeltaDecoration[] = [];
+
+    for (const line of diffResult.changedLines) {
+      if (line < 1 || line > maxLine) continue;
+      decorations.push({
+        range: new monaco.Range(line, 1, line, 1),
+        options: {
+          isWholeLine: true,
+          className: 'mctext-diff-line',
+          linesDecorationsClassName: 'mctext-diff-line-bar',
+        },
+      });
+    }
+
+    for (const span of diffResult.inlineSpans) {
+      if (span.line < 1 || span.line > maxLine) continue;
+      const lineMaxCol = model.getLineMaxColumn(span.line);
+      const startCol = Math.max(1, Math.min(span.startColumn, lineMaxCol));
+      const endCol = Math.max(startCol, Math.min(span.endColumn, lineMaxCol));
+      if (endCol <= startCol) continue;
+      decorations.push({
+        range: new monaco.Range(span.line, startCol, span.line, endCol),
+        options: {
+          inlineClassName: 'mctext-diff-inline',
+        },
+      });
+    }
+
+    diffDecorationsRef.current.set(decorations);
+  }, [isInput, editorReady, diffResult, value]);
+
+  useEffect(() => {
+    return () => {
+      diffDecorationsRef.current?.clear();
+      diffDecorationsRef.current = null;
+    };
+  }, []);
+
   const handleMount: OnMount = (editorInstance) => {
     editorRef.current = editorInstance;
+    setEditorReady(true);
 
     editorInstance.onDidFocusEditorWidget(() => setIsFocused(true));
     editorInstance.onDidBlurEditorWidget(() => setIsFocused(false));
     editorInstance.onDidChangeCursorPosition((e) => {
       setCursorPos({ line: e.position.lineNumber, column: e.position.column });
     });
+
+    if (isInput) {
+      editorInstance.onDidChangeCursorSelection(() => {
+        const sel = editorInstance.getSelection();
+        const model = editorInstance.getModel();
+        if (sel && model && !sel.isEmpty() && sel.startLineNumber === sel.endLineNumber) {
+          const trimmed = model.getValueInRange(sel).trim();
+          if (trimmed.length > 0 && trimmed.length <= 120) {
+            setSelectedText(trimmed);
+            return;
+          }
+        }
+        setSelectedText('');
+      });
+
+      editorInstance.addAction({
+        id: 'mctext.quickExcludeSelection',
+        label: 'Exclude Selected Text',
+        keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyE],
+        run: (ed) => {
+          const sel = ed.getSelection();
+          const model = ed.getModel();
+          if (!sel || !model || sel.isEmpty() || sel.startLineNumber !== sel.endLineNumber) {
+            return;
+          }
+          const trimmed = model.getValueInRange(sel).trim();
+          if (trimmed.length > 0 && trimmed.length <= 120) {
+            onQuickExcludeRef.current?.(trimmed);
+          }
+        },
+      });
+    }
 
     if ('fonts' in document && document.fonts) {
       void document.fonts.ready.then(() => {
@@ -245,6 +362,28 @@ export function EditorPanel({
         <div className="flex items-center gap-2 shrink-0">
           {isInput ? (
             <>
+              {selectedText && onQuickExclude && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      data-testid="quick-exclude-button"
+                      onMouseDown={(e) => {
+                        // Keep Monaco selection intact when clicking the button
+                        e.preventDefault();
+                      }}
+                      onClick={() => onQuickExclude(selectedText)}
+                      className="inline-flex h-6 max-w-[150px] items-center gap-1 rounded border border-lime-400/35 bg-lime-400/15 px-2 text-[11px] font-medium text-lime-300 transition-colors hover:bg-lime-400/20 cursor-pointer"
+                    >
+                      <Ban className="h-3 w-3 shrink-0" />
+                      <span className="truncate">Exclude &ldquo;{selectedText}&rdquo;</span>
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    Add exact exclusion for selection (Ctrl/Cmd+Shift+E)
+                  </TooltipContent>
+                </Tooltip>
+              )}
               {onLoadSample && (
                 <button
                   type="button"
@@ -282,6 +421,45 @@ export function EditorPanel({
                   Outdated
                 </span>
               )}
+              {onToggleDiffHighlights && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      data-testid="diff-toggle-button"
+                      onClick={onToggleDiffHighlights}
+                      aria-label={
+                        diffHighlights
+                          ? 'Hide inline diff highlights'
+                          : 'Show inline diff highlights'
+                      }
+                      aria-pressed={diffHighlights}
+                      className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors duration-150 cursor-pointer ${
+                        diffHighlights
+                          ? 'border border-lime-400/35 bg-lime-400/15 text-lime-300 hover:bg-lime-400/20'
+                          : 'border border-zinc-800 bg-zinc-950/60 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100'
+                      }`}
+                    >
+                      <GitCompareArrows className="h-3 w-3" />
+                      <span>Diff</span>
+                      {diffHighlights && diffResult && diffResult.changedLines.length > 0 && (
+                        <span className="tabular-nums text-[10px] text-lime-300/80">
+                          {diffResult.changedLines.length}
+                        </span>
+                      )}
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {diffHighlights
+                      ? diffResult && diffResult.changedLines.length > 0
+                        ? `${diffResult.changedLines.length} changed ${
+                            diffResult.changedLines.length === 1 ? 'line' : 'lines'
+                          } highlighted`
+                        : 'Inline diff highlights enabled'
+                      : 'Show inline diff highlights'}
+                  </TooltipContent>
+                </Tooltip>
+              )}
               {onTogglePreview && (
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -301,7 +479,7 @@ export function EditorPanel({
                     </button>
                   </TooltipTrigger>
                   <TooltipContent>
-                    {previewOpen ? 'Collapse in-game chat preview' : 'Expand in-game chat preview'}
+                    {previewOpen ? 'Collapse in-game preview' : 'Expand in-game preview'}
                   </TooltipContent>
                 </Tooltip>
               )}
@@ -441,18 +619,21 @@ export function EditorPanel({
         {/* Subtle empty state placeholder overlay on Input */}
         {isInput && value.length === 0 && (
           <div className="mctext-fade-enter pointer-events-none absolute inset-x-0 top-12 left-14 pr-6 text-xs leading-relaxed text-zinc-400/75">
-            Paste or type your Minecraft configuration file here, or drag and drop a{' '}
+            Paste or type your Minecraft configuration or text file here, or drag and drop a{' '}
             <span className="font-mono text-zinc-300">.json</span>,{' '}
-            <span className="font-mono text-zinc-300">.yaml</span>, or{' '}
-            <span className="font-mono text-zinc-300">.properties</span> file.
+            <span className="font-mono text-zinc-300">.yaml</span>,{' '}
+            <span className="font-mono text-zinc-300">.yml</span>,{' '}
+            <span className="font-mono text-zinc-300">.properties</span>, or{' '}
+            <span className="font-mono text-zinc-300">.txt</span> file.
           </div>
         )}
 
         {/* Subtle empty state hint on Output */}
         {!isInput && value.length === 0 && !error && (
           <div className="mctext-fade-enter pointer-events-none absolute inset-x-0 top-12 left-14 pr-6 text-xs leading-relaxed text-zinc-500">
-            Converted configuration output will appear here. Keys, comments, color codes,
-            placeholders, and non-string values stay untouched.
+            {format === 'txt'
+              ? 'Converted plaintext output will appear here. Color codes, placeholders, hex values, and exclusions stay untouched.'
+              : 'Converted configuration output will appear here. Keys, comments, color codes, placeholders, and non-string values stay untouched.'}
           </div>
         )}
 
@@ -460,9 +641,9 @@ export function EditorPanel({
         {isInput && isDragging && (
           <div className="mctext-fade-enter pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-lime-400 bg-zinc-950/90 text-center backdrop-blur-[1px]">
             <Upload className="h-6 w-6 text-lime-400" />
-            <p className="text-sm font-medium text-zinc-100">Drop configuration file to import</p>
+            <p className="text-sm font-medium text-zinc-100">Drop file to import</p>
             <p className="text-xs text-zinc-400">
-              Supports .json, .yaml, and .properties
+              Supports .json, .yaml, .yml, .properties, and .txt
             </p>
           </div>
         )}
@@ -474,6 +655,7 @@ export function EditorPanel({
           format={format}
           isOpen={previewOpen}
           hasError={Boolean(error)}
+          onJumpToLine={onJumpToLine}
           onCollapse={() => onTogglePreview?.()}
         />
       )}

@@ -148,8 +148,8 @@ export function validateExclusionPattern(
     };
   }
 
-  const usesUnicodeEscapes = /\\[pPu]\{/.test(pattern);
-  const flags = usesUnicodeEscapes ? 'gu' : 'g';
+  const needsUnicodeFlag = /\\[pPu]\{|[^\u0000-\uFFFF]/.test(pattern);
+  const flags = needsUnicodeFlag ? 'gu' : 'g';
 
   try {
     const regex = new RegExp(pattern, flags);
@@ -163,8 +163,121 @@ export function validateExclusionPattern(
 }
 
 /**
- * Collects all non-empty protected character spans `[start, end)` matched by
+ * Computes the character-span complement `[0, textLength) \ matchedSpans` for a single
+ * negated exclusion rule, merging overlapping or adjacent matches first.
+ */
+export function invertSpans(textLength: number, matchedSpans: readonly TextSpan[]): TextSpan[] {
+  if (textLength <= 0) {
+    return [];
+  }
+  if (matchedSpans.length === 0) {
+    return [{ start: 0, end: textLength }];
+  }
+
+  const sorted = [...matchedSpans]
+    .filter((s) => s.end > s.start)
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+
+  if (sorted.length === 0) {
+    return [{ start: 0, end: textLength }];
+  }
+
+  const merged: TextSpan[] = [{ ...sorted[0] }];
+  for (let i = 1; i < sorted.length; i++) {
+    const current = merged[merged.length - 1];
+    const next = sorted[i];
+    if (next.start <= current.end) {
+      current.end = Math.max(current.end, next.end);
+    } else {
+      merged.push({ ...next });
+    }
+  }
+
+  const inverted: TextSpan[] = [];
+  let cursor = 0;
+
+  for (const span of merged) {
+    const start = Math.max(0, Math.min(span.start, textLength));
+    const end = Math.max(0, Math.min(span.end, textLength));
+    if (start > cursor) {
+      inverted.push({ start: cursor, end: start });
+    }
+    if (end > cursor) {
+      cursor = end;
+    }
+  }
+
+  if (cursor < textLength) {
+    inverted.push({ start: cursor, end: textLength });
+  }
+
+  return inverted;
+}
+
+/**
+ * Finds all non-empty character spans matched by a single active, valid exclusion rule.
+ * Returns `null` when the rule is disabled, empty, or has an invalid/unsafe regex so
+ * negation never treats inactive or invalid rules as matching nothing.
+ */
+function collectRuleMatchSpans(input: string, rule: ExclusionRule): TextSpan[] | null {
+  if (!rule.enabled || rule.pattern.length === 0) {
+    return null;
+  }
+
+  if (rule.mode === 'exact') {
+    const spans: TextSpan[] = [];
+    let searchFrom = 0;
+    while (searchFrom < input.length) {
+      const idx = input.indexOf(rule.pattern, searchFrom);
+      if (idx === -1) break;
+      spans.push({ start: idx, end: idx + rule.pattern.length });
+      searchFrom = idx + rule.pattern.length;
+    }
+    return spans;
+  }
+
+  if (rule.mode === 'regex') {
+    const compiled = validateExclusionPattern(rule.pattern, 'regex');
+    if (!compiled.valid || !compiled.regex) {
+      // Invalid or unsafe regexes are never executed or inverted.
+      return null;
+    }
+
+    const spans: TextSpan[] = [];
+    const regex = compiled.regex;
+    regex.lastIndex = 0;
+    let matchCount = 0;
+
+    while (matchCount < MAX_REGEX_MATCHES_PER_STRING) {
+      const match = regex.exec(input);
+      if (!match) break;
+      matchCount++;
+
+      if (match[0].length === 0) {
+        if (regex.lastIndex >= input.length) break;
+        // Advance past zero-width matches safely (handle surrogate pairs in unicode mode)
+        const codePoint = input.codePointAt(regex.lastIndex);
+        regex.lastIndex += codePoint !== undefined && codePoint > 0xffff ? 2 : 1;
+        continue;
+      }
+
+      spans.push({
+        start: match.index,
+        end: match.index + match[0].length,
+      });
+    }
+
+    return spans;
+  }
+
+  return null;
+}
+
+/**
+ * Collects all non-empty protected character spans `[start, end)` determined by
  * enabled user-defined exact and regex exclusions within a single string value.
+ * When a rule has `negate: true`, that rule's matching predicate is inverted so
+ * spans not matching its pattern are excluded instead.
  */
 export function collectExclusionSpans(
   input: string,
@@ -177,50 +290,13 @@ export function collectExclusionSpans(
   const spans: TextSpan[] = [];
 
   for (const rule of exclusions) {
-    if (!rule.enabled || rule.pattern.length === 0) {
+    const matched = collectRuleMatchSpans(input, rule);
+    if (matched === null) {
       continue;
     }
-
-    if (rule.mode === 'exact') {
-      let searchFrom = 0;
-      while (searchFrom < input.length) {
-        const idx = input.indexOf(rule.pattern, searchFrom);
-        if (idx === -1) break;
-        spans.push({ start: idx, end: idx + rule.pattern.length });
-        searchFrom = idx + rule.pattern.length;
-      }
-      continue;
-    }
-
-    if (rule.mode === 'regex') {
-      const compiled = validateExclusionPattern(rule.pattern, 'regex');
-      if (!compiled.valid || !compiled.regex) {
-        // Invalid or unsafe regexes are never executed or interpreted as exact text.
-        continue;
-      }
-
-      const regex = compiled.regex;
-      regex.lastIndex = 0;
-      let matchCount = 0;
-
-      while (matchCount < MAX_REGEX_MATCHES_PER_STRING) {
-        const match = regex.exec(input);
-        if (!match) break;
-        matchCount++;
-
-        if (match[0].length === 0) {
-          if (regex.lastIndex >= input.length) break;
-          // Advance past zero-width matches safely (handle surrogate pairs in unicode mode)
-          const codePoint = input.codePointAt(regex.lastIndex);
-          regex.lastIndex += codePoint !== undefined && codePoint > 0xffff ? 2 : 1;
-          continue;
-        }
-
-        spans.push({
-          start: match.index,
-          end: match.index + match[0].length,
-        });
-      }
+    const effectiveSpans = rule.negate ? invertSpans(input.length, matched) : matched;
+    for (const span of effectiveSpans) {
+      spans.push(span);
     }
   }
 

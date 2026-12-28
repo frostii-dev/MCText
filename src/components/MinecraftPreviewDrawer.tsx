@@ -1,4 +1,9 @@
-import { ArrowDownToLine, ArrowUpToLine, ChevronDown, MessageSquare } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  ArrowUpToLine,
+  ChevronDown,
+  MessageSquare,
+} from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   extractPreviewEntries,
@@ -12,6 +17,7 @@ interface MinecraftPreviewDrawerProps {
   format: ConfigFormat;
   isOpen: boolean;
   hasError: boolean;
+  onJumpToLine?: (line: number) => void;
   onCollapse: () => void;
 }
 
@@ -40,52 +46,81 @@ function getSegmentClassName(seg: PreviewSegment, highlightPlaceholders: boolean
   return classes.join(' ');
 }
 
+function FormattedSegments({
+  segments,
+  rawText,
+  highlightPlaceholders,
+  emptyLabel = '(empty)',
+}: {
+  segments: PreviewSegment[];
+  rawText: string;
+  highlightPlaceholders: boolean;
+  emptyLabel?: string;
+}) {
+  if (rawText.length === 0) {
+    return <span className="italic text-zinc-500">{emptyLabel}</span>;
+  }
+  return (
+    <>
+      {segments.map((seg, segIdx) => {
+        const className = getSegmentClassName(seg, highlightPlaceholders);
+        if (seg.isPlaceholder && highlightPlaceholders) {
+          return (
+            <span key={segIdx} className={className} title="Unresolved placeholder">
+              {seg.text}
+            </span>
+          );
+        }
+        return (
+          <span
+            key={segIdx}
+            className={className || undefined}
+            style={{ color: seg.color }}
+            title={seg.obfuscated ? 'Obfuscated (§k)' : undefined}
+          >
+            {seg.text}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 interface PreviewEntryCardProps {
   entry: PreviewEntry;
   index: number;
   highlightPlaceholders: boolean;
+  onJumpToLine?: (line: number) => void;
 }
 
 const PreviewEntryCard = memo(function PreviewEntryCard({
   entry,
   index,
   highlightPlaceholders,
+  onJumpToLine,
 }: PreviewEntryCardProps) {
   return (
-    <div
+    <button
+      type="button"
       data-testid={`preview-entry-${index}`}
-      className="rounded border border-zinc-800/75 bg-black/60 px-2.5 py-1.5"
+      onClick={() => onJumpToLine?.(entry.line)}
+      title={`Jump to line ${entry.line} (${entry.path})`}
+      className="group block w-full rounded border border-zinc-800/75 bg-black/60 px-2.5 py-1.5 text-left transition-colors hover:border-lime-400/40 hover:bg-zinc-900/80 cursor-pointer"
     >
-      <div className="mb-0.5 truncate font-mono text-[10px] text-zinc-500">
-        {entry.path}
+      <div className="mb-0.5 flex items-center justify-between gap-2 font-mono text-[10px] text-zinc-500">
+        <span className="truncate">{entry.path}</span>
+        <span className="shrink-0 tabular-nums text-zinc-500 transition-colors group-hover:text-lime-400">
+          L{entry.line}
+        </span>
       </div>
       <div className="whitespace-pre-wrap [overflow-wrap:anywhere] font-mono text-[12.5px] leading-relaxed text-zinc-100">
-        {entry.rawText.length === 0 ? (
-          <span className="italic text-zinc-500">(empty)</span>
-        ) : (
-          entry.segments.map((seg, segIdx) => {
-            const className = getSegmentClassName(seg, highlightPlaceholders);
-            if (seg.isPlaceholder && highlightPlaceholders) {
-              return (
-                <span key={segIdx} className={className} title="Unresolved placeholder">
-                  {seg.text}
-                </span>
-              );
-            }
-            return (
-              <span
-                key={segIdx}
-                className={className || undefined}
-                style={{ color: seg.color }}
-                title={seg.obfuscated ? 'Obfuscated (§k)' : undefined}
-              >
-                {seg.text}
-              </span>
-            );
-          })
-        )}
+        <FormattedSegments
+          segments={entry.segments}
+          rawText={entry.rawText}
+          highlightPlaceholders={highlightPlaceholders}
+        />
       </div>
-    </div>
+    </button>
   );
 });
 
@@ -108,6 +143,7 @@ export function MinecraftPreviewDrawer({
   format,
   isOpen,
   hasError,
+  onJumpToLine,
   onCollapse,
 }: MinecraftPreviewDrawerProps) {
   const [highlightPlaceholders, setHighlightPlaceholders] = useState(true);
@@ -310,24 +346,28 @@ export function MinecraftPreviewDrawer({
   return (
     <div
       data-testid="minecraft-preview-drawer"
-      className="mctext-fade-enter flex h-[216px] shrink-0 flex-col border-t border-zinc-800 bg-[#0b0b0e]"
+      className="mctext-fade-enter flex h-[220px] shrink-0 flex-col border-t border-zinc-800 bg-[#0b0b0e]"
     >
-      <div className="flex h-7 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 bg-zinc-900/90 px-3 text-[11px]">
-        <div className="flex items-center gap-2 text-zinc-200">
-          <MessageSquare className="h-3.5 w-3.5 text-lime-400" />
-          <span className="font-medium">In-Game Chat Preview</span>
+      <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 bg-zinc-900/90 px-3 text-[11px]">
+        <div className="flex min-w-0 items-center gap-2 text-zinc-200">
+          <div
+            data-testid="preview-drawer-title"
+            className="inline-flex items-center gap-1.5 font-medium text-zinc-100 whitespace-nowrap"
+          >
+            <MessageSquare className="h-3.5 w-3.5 shrink-0 text-lime-400" />
+            <span>Preview</span>
+          </div>
           {!hasError && (
             <span
               data-testid="preview-message-count"
-              className="text-zinc-400 tabular-nums"
+              className="hidden text-zinc-400 tabular-nums sm:inline whitespace-nowrap"
             >
-              · {entries.length.toLocaleString()}{' '}
-              {entries.length === 1 ? 'message' : 'messages'}
+              {entries.length.toLocaleString()} {entries.length === 1 ? 'message' : 'messages'}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           {isVirtualized && !hasError && (
             <>
               <button
@@ -401,6 +441,7 @@ export function MinecraftPreviewDrawer({
                 entry={entry}
                 index={idx}
                 highlightPlaceholders={highlightPlaceholders}
+                onJumpToLine={onJumpToLine}
               />
             ))}
           </div>
@@ -426,6 +467,7 @@ export function MinecraftPreviewDrawer({
                         entry={entry}
                         index={idx}
                         highlightPlaceholders={highlightPlaceholders}
+                        onJumpToLine={onJumpToLine}
                       />
                     </div>
                   );

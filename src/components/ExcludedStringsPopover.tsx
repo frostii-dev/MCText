@@ -8,22 +8,28 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Switch } from './ui/switch';
 
 interface ExcludedStringsPopoverProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   exclusions: ExclusionRule[];
   onAddExclusion: () => string;
   onUpdateExclusion: (
     id: string,
-    patch: Partial<Pick<ExclusionRule, 'pattern' | 'mode' | 'enabled'>>
+    patch: Partial<Pick<ExclusionRule, 'pattern' | 'mode' | 'enabled' | 'negate'>>
   ) => void;
   onRemoveExclusion: (id: string) => void;
+  onClearExclusions: () => void;
 }
 
 export function ExcludedStringsPopover({
+  open,
+  onOpenChange,
   exclusions,
   onAddExclusion,
   onUpdateExclusion,
   onRemoveExclusion,
+  onClearExclusions,
 }: ExcludedStringsPopoverProps) {
-  const [open, setOpen] = useState(false);
+  const [openRowSelectId, setOpenRowSelectId] = useState<string | null>(null);
   const pendingFocusIdRef = useRef<string | null>(null);
   const inputRefs = useRef<Map<string, HTMLInputElement>>(new Map());
 
@@ -31,6 +37,12 @@ export function ExcludedStringsPopover({
     if (!item.enabled || item.pattern.length === 0) return false;
     return validateExclusionPattern(item.pattern, item.mode).valid;
   }).length;
+
+  useEffect(() => {
+    if (!open) {
+      setOpenRowSelectId(null);
+    }
+  }, [open]);
 
   useEffect(() => {
     const focusId = pendingFocusIdRef.current;
@@ -48,14 +60,12 @@ export function ExcludedStringsPopover({
   };
 
   const isSelectPortalTarget = (target: EventTarget | null): boolean => {
-    if (!(target instanceof HTMLElement)) return false;
-    return Boolean(
-      target.closest('[role="listbox"], [data-radix-select-viewport], [data-radix-popper-content-wrapper]')
-    );
+    if (!(target instanceof Element)) return false;
+    return Boolean(target.closest('[data-mctext-exclusion-select="true"]'));
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -116,6 +126,8 @@ export function ExcludedStringsPopover({
                   ? validateExclusionPattern(entry.pattern, 'regex')
                   : { valid: true, error: null };
               const hasRegexError = !validation.valid;
+              const isNegated = Boolean(entry.negate);
+              const negateSwitchId = `exclusion-negate-${entry.id}`;
 
               return (
                 <div
@@ -124,7 +136,9 @@ export function ExcludedStringsPopover({
                   className={`rounded-md border p-2 transition-colors duration-150 ${
                     hasRegexError
                       ? 'border-red-500/40 bg-zinc-950/80'
-                      : 'border-zinc-800 bg-zinc-950/70'
+                      : isNegated && entry.enabled
+                        ? 'border-lime-400/35 bg-zinc-950/85'
+                        : 'border-zinc-800 bg-zinc-950/70'
                   }`}
                 >
                   <div className="flex items-center gap-1.5">
@@ -157,6 +171,13 @@ export function ExcludedStringsPopover({
                     />
 
                     <Select
+                      open={openRowSelectId === entry.id}
+                      onOpenChange={(nextOpen) =>
+                        setOpenRowSelectId((current) => {
+                          if (nextOpen) return entry.id;
+                          return current === entry.id ? null : current;
+                        })
+                      }
                       value={entry.mode}
                       onValueChange={(nextMode) =>
                         onUpdateExclusion(entry.id, {
@@ -168,9 +189,11 @@ export function ExcludedStringsPopover({
                         aria-label={`Matching mode ${index + 1}`}
                         className="h-7 w-[142px] shrink-0 px-2 text-[11px]"
                       >
-                        <SelectValue />
+                        <SelectValue>
+                          {entry.mode === 'regex' ? 'Regular Expression' : 'Exact Match'}
+                        </SelectValue>
                       </SelectTrigger>
-                      <SelectContent className="z-[60]">
+                      <SelectContent data-mctext-exclusion-select="true" className="z-[60]">
                         <SelectItem value="exact">Exact Match</SelectItem>
                         <SelectItem value="regex">Regular Expression</SelectItem>
                       </SelectContent>
@@ -195,6 +218,44 @@ export function ExcludedStringsPopover({
                     </button>
                   </div>
 
+                  <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-zinc-800/70 pt-1.5">
+                    <span
+                      className={`text-[10.5px] leading-none transition-colors ${
+                        !entry.enabled
+                          ? 'text-zinc-500'
+                          : isNegated
+                            ? 'font-medium text-lime-300'
+                            : 'text-zinc-500'
+                      }`}
+                    >
+                      {!entry.enabled
+                        ? 'Rule disabled'
+                        : isNegated
+                          ? 'Inverted · Non-matches protected'
+                          : 'Protects matching text'}
+                    </span>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <label
+                        htmlFor={negateSwitchId}
+                        className={`cursor-pointer select-none text-[11px] transition-colors ${
+                          isNegated ? 'font-medium text-lime-300' : 'text-zinc-400 hover:text-zinc-200'
+                        }`}
+                      >
+                        Negate Expression
+                      </label>
+                      <Switch
+                        id={negateSwitchId}
+                        checked={isNegated}
+                        onCheckedChange={(checked) =>
+                          onUpdateExclusion(entry.id, { negate: checked })
+                        }
+                        aria-label={`Negate Expression ${index + 1}`}
+                        className="scale-90 shrink-0"
+                      />
+                    </div>
+                  </div>
+
                   {hasRegexError && (
                     <p
                       role="alert"
@@ -211,16 +272,30 @@ export function ExcludedStringsPopover({
         </div>
 
         <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-zinc-800 pt-2.5">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={handleAdd}
-            className="h-7 gap-1.5 border border-lime-400/25 bg-lime-400/10 px-2.5 text-xs text-lime-300 hover:bg-lime-400/20 hover:text-lime-200"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Add Exclusion</span>
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={handleAdd}
+              className="h-7 gap-1.5 border border-lime-400/25 bg-lime-400/10 px-2.5 text-xs text-lime-300 hover:bg-lime-400/20 hover:text-lime-200"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add Exclusion</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onClearExclusions}
+              disabled={exclusions.length === 0}
+              aria-label="Clear all exclusions"
+              className="h-7 gap-1 px-2 text-xs text-zinc-400 hover:bg-red-950/50 hover:text-red-300 disabled:pointer-events-none disabled:opacity-40"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Clear</span>
+            </Button>
+          </div>
           <span className="text-[11px] text-zinc-500">Case-sensitive</span>
         </div>
       </PopoverContent>

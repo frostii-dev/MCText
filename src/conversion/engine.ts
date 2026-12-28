@@ -1,4 +1,5 @@
 import { convertJson } from './json';
+import { convertPlaintext } from './plaintext';
 import { convertProperties } from './properties';
 import {
   EMPTY_STATS,
@@ -23,6 +24,8 @@ export function convertByFormat(
         return convertYaml(input, options);
       case 'properties':
         return convertProperties(input, options);
+      case 'txt':
+        return convertPlaintext(input, options);
       default:
         return {
           ok: false,
@@ -61,6 +64,7 @@ export function convertConfig(
 }
 
 export { convertJson } from './json';
+export { convertPlaintext } from './plaintext';
 export { convertYaml } from './yaml';
 export { convertProperties } from './properties';
 export {

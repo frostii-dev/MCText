@@ -1,4 +1,5 @@
 import { Braces, Copy, Download, Trash2 } from 'lucide-react';
+import { useCallback, useState } from 'react';
 import type {
   ConversionPreset,
   ExclusionRule,
@@ -32,15 +33,17 @@ interface ToolbarProps {
   onAddExclusion: () => string;
   onUpdateExclusion: (
     id: string,
-    patch: Partial<Pick<ExclusionRule, 'pattern' | 'mode' | 'enabled'>>
+    patch: Partial<Pick<ExclusionRule, 'pattern' | 'mode' | 'enabled' | 'negate'>>
   ) => void;
   onRemoveExclusion: (id: string) => void;
+  onClearExclusions: () => void;
   keyPathFilter: KeyPathFilterConfig;
   availableKeyPaths: string[];
   onKeyPathModeChange: (mode: KeyPathFilterMode) => void;
   onAddKeyPathRule: (pattern?: string) => string;
   onUpdateKeyPathRule: (id: string, patch: Partial<Pick<KeyPathRule, 'pattern' | 'enabled'>>) => void;
   onRemoveKeyPathRule: (id: string) => void;
+  onClearKeyPathRules: () => void;
   presets: ConversionPreset[];
   activePresetId: string | null;
   isPresetModified: boolean;
@@ -63,6 +66,14 @@ interface ToolbarProps {
   onRequestClear: () => void;
 }
 
+export type ToolbarMenuId =
+  | 'conversionRules'
+  | 'excludedStrings'
+  | 'keyPaths'
+  | 'presets'
+  | 'fileExtension'
+  | 'fontSize';
+
 export function Toolbar({
   extension,
   onExtensionChange,
@@ -76,12 +87,14 @@ export function Toolbar({
   onAddExclusion,
   onUpdateExclusion,
   onRemoveExclusion,
+  onClearExclusions,
   keyPathFilter,
   availableKeyPaths,
   onKeyPathModeChange,
   onAddKeyPathRule,
   onUpdateKeyPathRule,
   onRemoveKeyPathRule,
+  onClearKeyPathRules,
   presets,
   activePresetId,
   isPresetModified,
@@ -103,6 +116,15 @@ export function Toolbar({
   onDownload,
   onRequestClear,
 }: ToolbarProps) {
+  const [activeMenu, setActiveMenu] = useState<ToolbarMenuId | null>(null);
+
+  const handleMenuOpenChange = useCallback((menuId: ToolbarMenuId, nextOpen: boolean) => {
+    setActiveMenu((current) => {
+      if (nextOpen) return menuId;
+      return current === menuId ? null : current;
+    });
+  }, []);
+
   return (
     <header className="shrink-0 border-b border-zinc-800 bg-zinc-900 px-2.5 py-2">
       <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -178,6 +200,8 @@ export function Toolbar({
           <div className="hidden h-5 w-px bg-zinc-800 lg:block" aria-hidden="true" />
 
           <ConversionRules
+            open={activeMenu === 'conversionRules'}
+            onOpenChange={(nextOpen) => handleMenuOpenChange('conversionRules', nextOpen)}
             rules={rules}
             mode={mode}
             onToggleRule={onToggleRule}
@@ -187,22 +211,30 @@ export function Toolbar({
           />
 
           <ExcludedStringsPopover
+            open={activeMenu === 'excludedStrings'}
+            onOpenChange={(nextOpen) => handleMenuOpenChange('excludedStrings', nextOpen)}
             exclusions={exclusions}
             onAddExclusion={onAddExclusion}
             onUpdateExclusion={onUpdateExclusion}
             onRemoveExclusion={onRemoveExclusion}
+            onClearExclusions={onClearExclusions}
           />
 
           <KeyPathsPopover
+            open={activeMenu === 'keyPaths'}
+            onOpenChange={(nextOpen) => handleMenuOpenChange('keyPaths', nextOpen)}
             keyPathFilter={keyPathFilter}
             availableKeyPaths={availableKeyPaths}
             onModeChange={onKeyPathModeChange}
             onAddRule={onAddKeyPathRule}
             onUpdateRule={onUpdateKeyPathRule}
             onRemoveRule={onRemoveKeyPathRule}
+            onClearRules={onClearKeyPathRules}
           />
 
           <PresetsPopover
+            open={activeMenu === 'presets'}
+            onOpenChange={(nextOpen) => handleMenuOpenChange('presets', nextOpen)}
             presets={presets}
             activePresetId={activePresetId}
             isPresetModified={isPresetModified}
@@ -212,7 +244,12 @@ export function Toolbar({
             onDeleteCustomPreset={onDeleteCustomPreset}
           />
 
-          <FileExtensionSelector value={extension} onChange={onExtensionChange} />
+          <FileExtensionSelector
+            open={activeMenu === 'fileExtension'}
+            onOpenChange={(nextOpen) => handleMenuOpenChange('fileExtension', nextOpen)}
+            value={extension}
+            onChange={onExtensionChange}
+          />
         </div>
 
         {/* Right group: convert + auto convert, wrap text, font size */}
@@ -225,6 +262,8 @@ export function Toolbar({
           onWrapTextChange={onWrapTextChange}
           fontSize={fontSize}
           onFontSizeChange={onFontSizeChange}
+          fontSizeOpen={activeMenu === 'fontSize'}
+          onFontSizeOpenChange={(nextOpen) => handleMenuOpenChange('fontSize', nextOpen)}
         />
       </div>
     </header>

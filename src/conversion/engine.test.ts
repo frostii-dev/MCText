@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   DEFAULT_PROTECTION_RULES,
+  FILE_EXTENSION_OPTIONS,
+  FILE_EXTENSION_SELECTOR_OPTIONS,
   convertByFormat,
   convertConfig,
   convertJson,
@@ -9,6 +11,7 @@ import {
   convertProtectedText,
   convertYaml,
   normalizeFormat,
+  type ExclusionRule,
   type FileExtension,
   type ProtectionRules,
 } from './engine';
@@ -17,6 +20,7 @@ import {
   detectFormatFromFilename,
   getDefaultFilename,
   getMonacoLanguage,
+  isSupportedUploadFile,
 } from '../lib/fileHandling';
 import { getSampleConfig } from '../lib/samples';
 
@@ -129,36 +133,111 @@ multi=First line \\
   assert.equal(getMonacoLanguage('.properties'), 'ini');
 });
 
-test('Test 3b — Single .yaml extension support and .yml/.ini rejection', () => {
-  // .yaml normalizes to 'yaml' and preserves extension for import/download
+test('Test 3b — Equivalent .yaml and .yml support with shared YAML engine and .ini rejection', () => {
+  // Both .yaml and .yml normalize to 'yaml' and preserve their own extension for import/export
   assert.equal(normalizeFormat('.yaml'), 'yaml');
+  assert.equal(normalizeFormat('.yml'), 'yaml');
+  assert.equal(normalizeFormat('.YML'), 'yaml');
+  assert.equal(detectExtensionFromFilename('messages.yaml'), '.yaml');
+  assert.equal(detectExtensionFromFilename('messages.yml'), '.yml');
+  assert.equal(detectExtensionFromFilename('CONFIG.YML'), '.yml');
   assert.equal(detectFormatFromFilename('messages.yaml'), 'yaml');
   assert.equal(detectFormatFromFilename('CONFIG.YAML'), 'yaml');
+  assert.equal(detectFormatFromFilename('messages.yml'), 'yaml');
+  assert.equal(detectFormatFromFilename('CONFIG.YML'), 'yaml');
   assert.equal(getSampleConfig('.yaml'), getSampleConfig('yaml'));
-  assert.equal(detectExtensionFromFilename('messages.yaml'), '.yaml');
-  assert.equal(getDefaultFilename('.yaml', 'messages.yaml'), 'messages.converted.yaml');
-
-  // Shared conversion engine and Monaco language configuration
-  const sample = 'title: "Hello <player>"\ncount: 5\n';
-  const yamlRes = convertConfig(sample, '.yaml', { rules: allOn, mode: 'smallCaps' });
-  const directRes = convertByFormat(sample, 'yaml', { rules: allOn, mode: 'smallCaps' });
-  assert.deepEqual(yamlRes, directRes);
+  assert.equal(getSampleConfig('.yml'), getSampleConfig('yaml'));
   assert.equal(getMonacoLanguage('.yaml'), 'yaml');
+  assert.equal(getMonacoLanguage('.yml'), 'yaml');
 
-  // .yml and .ini must be rejected everywhere
-  assert.equal(normalizeFormat('.yml'), null);
-  assert.equal(detectExtensionFromFilename('messages.yml'), null);
-  assert.equal(detectFormatFromFilename('messages.yml'), null);
-  const ymlRes = convertConfig(sample, '.yml' as FileExtension, {
+  // Filename extension is authoritative even when MIME type is empty or text/plain
+  const sample = '# Comment\ntitle: "&aHello <player> from Emerald Realms"\ncount: 5\n';
+  assert.equal(
+    isSupportedUploadFile(new File([sample], 'messages.yml', { type: '' })),
+    true
+  );
+  assert.equal(
+    isSupportedUploadFile(new File([sample], 'messages.yml', { type: 'text/plain' })),
+    true
+  );
+  assert.equal(
+    isSupportedUploadFile(new File([sample], 'messages.yaml', { type: 'text/plain' })),
+    true
+  );
+  assert.equal(
+    isSupportedUploadFile(new File(['key=value'], 'config.ini', { type: 'text/plain' })),
+    false
+  );
+
+  // Shared conversion engine produces identical results across .yaml, .yml, and 'yaml'
+  const yamlRes = convertConfig(sample, '.yaml', { rules: allOn, mode: 'smallCaps' });
+  const ymlRes = convertConfig(sample, '.yml', { rules: allOn, mode: 'smallCaps' });
+  const directRes = convertByFormat(sample, 'yaml', { rules: allOn, mode: 'smallCaps' });
+  assert.equal(ymlRes.ok, true);
+  assert.deepEqual(ymlRes, yamlRes);
+  assert.deepEqual(yamlRes, directRes);
+
+  // Exact, regex, and negated exclusions behave identically for .yml and .yaml
+  const exclusions: ExclusionRule[] = [
+    { id: 'ex-exact', pattern: 'Emerald', mode: 'exact', enabled: true, negate: false },
+    { id: 'ex-regex', pattern: 'Realms', mode: 'regex', enabled: true, negate: false },
+  ];
+  const yamlExcl = convertConfig(sample, '.yaml', { rules: allOn, mode: 'smallCaps', exclusions });
+  const ymlExcl = convertConfig(sample, '.yml', { rules: allOn, mode: 'smallCaps', exclusions });
+  assert.deepEqual(ymlExcl, yamlExcl);
+  assert.match(ymlExcl.output, /&aʜᴇʟʟᴏ <player> ꜰʀᴏᴍ Emerald Realms/);
+
+  const negatedExclusions: ExclusionRule[] = [
+    { id: 'ex-neg', pattern: 'Emerald Realms', mode: 'regex', enabled: true, negate: true },
+  ];
+  const yamlNeg = convertConfig(sample, '.yaml', {
     rules: allOn,
     mode: 'smallCaps',
+    exclusions: negatedExclusions,
   });
-  assert.equal(ymlRes.ok, false);
-  assert.match(ymlRes.error?.message ?? '', /Unsupported file extension/);
+  const ymlNeg = convertConfig(sample, '.yml', {
+    rules: allOn,
+    mode: 'smallCaps',
+    exclusions: negatedExclusions,
+  });
+  assert.deepEqual(ymlNeg, yamlNeg);
+  assert.match(ymlNeg.output, /ᴇᴍᴇʀᴀʟᴅ ʀᴇᴀʟᴍꜱ/);
 
+  // Malformed YAML produces identical errors for both .yml and .yaml
+  const badYaml = 'messages:\n  join: "unterminated string\n';
+  const badYamlRes = convertConfig(badYaml, '.yaml', { rules: allOn, mode: 'smallCaps' });
+  const badYmlRes = convertConfig(badYaml, '.yml', { rules: allOn, mode: 'smallCaps' });
+  assert.equal(badYmlRes.ok, false);
+  assert.match(badYmlRes.error?.message ?? '', /Invalid YAML/);
+  assert.deepEqual(badYmlRes, badYamlRes);
+
+  // Unified dropdown option represents both .yaml and .yml while keeping both in FILE_EXTENSION_OPTIONS
+  assert.deepEqual(
+    FILE_EXTENSION_SELECTOR_OPTIONS.map((opt) => opt.label),
+    ['JSON (.json)', 'YAML (.yaml, .yml)', 'Properties (.properties)', 'Plain Text (.txt)']
+  );
+  assert.deepEqual(
+    FILE_EXTENSION_OPTIONS.map((opt) => opt.value),
+    ['.json', '.yaml', '.yml', '.properties', '.txt']
+  );
+
+  // Export filenames preserve original imported extension (.yaml or .yml) and default new YAML files to .yaml
+  assert.equal(getDefaultFilename('.yaml', 'messages.yaml'), 'messages.converted.yaml');
+  assert.equal(getDefaultFilename('.yml', 'messages.yml'), 'messages.converted.yml');
+  assert.equal(getDefaultFilename('.yaml', 'messages.yml'), 'messages.converted.yml');
+  assert.equal(getDefaultFilename('.yml', 'messages.yaml'), 'messages.converted.yaml');
+  assert.equal(getDefaultFilename('.yaml'), 'config.converted.yaml');
+  assert.equal(getDefaultFilename('.yaml', null), 'config.converted.yaml');
+  assert.equal(getDefaultFilename('.yml'), 'config.converted.yml');
+
+  // .ini remains rejected everywhere; .json, .properties, and .txt remain supported
+  assert.equal(normalizeFormat('.ini'), null);
   assert.equal(detectExtensionFromFilename('config.ini'), null);
   assert.equal(detectFormatFromFilename('config.ini'), null);
-  assert.equal(detectExtensionFromFilename('notes.txt'), null);
+  assert.equal(detectExtensionFromFilename('data.json'), '.json');
+  assert.equal(detectExtensionFromFilename('server.properties'), '.properties');
+  assert.equal(detectExtensionFromFilename('notes.txt'), '.txt');
+  assert.equal(detectFormatFromFilename('notes.txt'), 'txt');
   const iniRes = convertConfig('key=value', '.ini' as FileExtension, {
     rules: allOn,
     mode: 'smallCaps',

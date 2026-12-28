@@ -1,8 +1,8 @@
-export type FileExtension = '.json' | '.yaml' | '.properties';
+export type FileExtension = '.json' | '.yaml' | '.yml' | '.properties' | '.txt';
 
-export type ConfigFormat = 'json' | 'yaml' | 'properties';
+export type ConfigFormat = 'json' | 'yaml' | 'properties' | 'txt';
 
-export type MonacoLanguage = 'json' | 'yaml' | 'ini';
+export type MonacoLanguage = 'json' | 'yaml' | 'ini' | 'plaintext';
 
 export type TransformMode =
   | 'smallCaps'
@@ -124,6 +124,7 @@ export interface ExclusionRule {
   pattern: string;
   mode: ExclusionMatchMode;
   enabled: boolean;
+  negate?: boolean;
 }
 
 export type KeyPathFilterMode = 'exclude' | 'include';
@@ -191,12 +192,15 @@ export const FORMAT_MONACO_LANGUAGE: Record<ConfigFormat, MonacoLanguage> = {
   json: 'json',
   yaml: 'yaml',
   properties: 'ini',
+  txt: 'plaintext',
 };
 
 const EXTENSION_TO_FORMAT: Record<FileExtension, ConfigFormat> = {
   '.json': 'json',
   '.yaml': 'yaml',
+  '.yml': 'yaml',
   '.properties': 'properties',
+  '.txt': 'txt',
 };
 
 /**
@@ -229,10 +233,51 @@ export const FILE_EXTENSION_OPTIONS: Array<{
     defaultFilename: 'config.converted.yaml',
   },
   {
+    value: '.yml',
+    label: '.yml',
+    format: 'yaml',
+    language: FORMAT_MONACO_LANGUAGE.yaml,
+    defaultFilename: 'config.converted.yml',
+  },
+  {
     value: '.properties',
     label: '.properties',
     format: 'properties',
     language: FORMAT_MONACO_LANGUAGE.properties,
     defaultFilename: 'server.converted.properties',
+  },
+  {
+    value: '.txt',
+    label: '.txt',
+    format: 'txt',
+    language: FORMAT_MONACO_LANGUAGE.txt,
+    defaultFilename: 'text.converted.txt',
+  },
+];
+
+export const FILE_EXTENSION_SELECTOR_OPTIONS: Array<{
+  value: FileExtension;
+  label: string;
+  format: ConfigFormat;
+}> = [
+  {
+    value: '.json',
+    label: 'JSON (.json)',
+    format: 'json',
+  },
+  {
+    value: '.yaml',
+    label: 'YAML (.yaml, .yml)',
+    format: 'yaml',
+  },
+  {
+    value: '.properties',
+    label: 'Properties (.properties)',
+    format: 'properties',
+  },
+  {
+    value: '.txt',
+    label: 'Plain Text (.txt)',
+    format: 'txt',
   },
 ];

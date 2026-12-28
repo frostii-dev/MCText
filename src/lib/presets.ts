@@ -59,7 +59,7 @@ export function cloneKeyPathFilter(filter: KeyPathFilterConfig): KeyPathFilterCo
 }
 
 export function cloneExclusions(exclusions: ExclusionRule[]): ExclusionRule[] {
-  return exclusions.map((e) => ({ ...e }));
+  return exclusions.map((e) => ({ ...e, negate: Boolean(e.negate) }));
 }
 
 export function clonePresetSnapshot(preset: ConversionPreset): {
@@ -93,7 +93,8 @@ function stableExclusionsEqual(a: ExclusionRule[], b: ExclusionRule[]): boolean 
     if (
       a[i].pattern !== b[i].pattern ||
       a[i].mode !== b[i].mode ||
-      a[i].enabled !== b[i].enabled
+      a[i].enabled !== b[i].enabled ||
+      Boolean(a[i].negate) !== Boolean(b[i].negate)
     ) {
       return false;
     }

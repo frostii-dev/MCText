@@ -1,4 +1,4 @@
-import type * as monaco from 'monaco-editor';
+import * as monaco from 'monaco-editor';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { EditorPanel } from './components/EditorPanel';
@@ -44,11 +44,14 @@ export default function App() {
     addExclusion,
     updateExclusion,
     removeExclusion,
+    clearExclusions,
+    quickExcludeText,
     keyPathFilter,
     setKeyPathFilterMode,
     addKeyPathRule,
     updateKeyPathRule,
     removeKeyPathRule,
+    clearKeyPathRules,
     availableKeyPaths,
     allPresets,
     activePresetId,
@@ -59,6 +62,10 @@ export default function App() {
     deleteCustomPreset,
     previewOpen,
     setPreviewOpen,
+    syncScroll,
+    setSyncScroll,
+    diffHighlights,
+    setDiffHighlights,
     autoConvert,
     setAutoConvert,
     wrapText,
@@ -75,11 +82,13 @@ export default function App() {
   } = useConversion();
 
   const [clearDialogOpen, setClearDialogOpen] = useState(false);
-  const [syncScroll, setSyncScroll] = useState(true);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const inputEditorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const outputEditorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
+  const jumpOutputDecorationsRef = useRef<monaco.editor.IEditorDecorationsCollection | null>(null);
+  const jumpInputDecorationsRef = useRef<monaco.editor.IEditorDecorationsCollection | null>(null);
+  const jumpTimerRef = useRef<number | null>(null);
   const isSyncingRef = useRef(false);
   const syncScrollRef = useRef(syncScroll);
 
@@ -187,7 +196,9 @@ export default function App() {
   const handleImportFile = useCallback(
     async (file: File) => {
       if (!isSupportedUploadFile(file)) {
-        toast.error('Unsupported file type. Choose a .json, .yaml, or .properties file.');
+        toast.error(
+          'Unsupported file type. Choose a .json, .yaml, .yml, .properties, or .txt file.'
+        );
         return;
       }
       try {
@@ -209,6 +220,77 @@ export default function App() {
     }
     e.target.value = '';
   };
+
+  const handleQuickExclude = useCallback(
+    (selectedText: string) => {
+      const res = quickExcludeText(selectedText);
+      if (res.status === 'added') {
+        toast.success(`Added "${res.pattern}" to Excluded Strings.`);
+      } else if (res.status === 'reactivated') {
+        toast.success(`Re-enabled "${res.pattern}" in Excluded Strings.`);
+      } else if (res.status === 'exists') {
+        toast.info(`"${res.pattern}" is already excluded.`);
+      }
+    },
+    [quickExcludeText]
+  );
+
+  const handleJumpToLine = useCallback((line: number) => {
+    if (jumpTimerRef.current) {
+      window.clearTimeout(jumpTimerRef.current);
+    }
+
+    const applyFlash = (
+      editor: monaco.editor.IStandaloneCodeEditor | null,
+      collectionRef: React.MutableRefObject<monaco.editor.IEditorDecorationsCollection | null>,
+      reveal: boolean
+    ) => {
+      if (!editor) return;
+      const model = editor.getModel();
+      if (!model) return;
+      const targetLine = Math.max(1, Math.min(line, model.getLineCount()));
+      if (reveal) {
+        editor.revealLineInCenter(targetLine, monaco.editor.ScrollType.Smooth);
+        editor.setPosition({ lineNumber: targetLine, column: 1 });
+      }
+      if (!collectionRef.current) {
+        collectionRef.current = editor.createDecorationsCollection([]);
+      }
+      collectionRef.current.set([
+        {
+          range: new monaco.Range(targetLine, 1, targetLine, 1),
+          options: {
+            isWholeLine: true,
+            className: 'mctext-jump-highlight',
+          },
+        },
+      ]);
+    };
+
+    applyFlash(outputEditorRef.current, jumpOutputDecorationsRef, true);
+    if (syncScrollRef.current) {
+      const inputModel = inputEditorRef.current?.getModel();
+      if (inputModel && line <= inputModel.getLineCount()) {
+        applyFlash(inputEditorRef.current, jumpInputDecorationsRef, false);
+      }
+    }
+
+    jumpTimerRef.current = window.setTimeout(() => {
+      jumpOutputDecorationsRef.current?.clear();
+      jumpInputDecorationsRef.current?.clear();
+      jumpTimerRef.current = null;
+    }, 1500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (jumpTimerRef.current) {
+        window.clearTimeout(jumpTimerRef.current);
+      }
+      jumpOutputDecorationsRef.current?.clear();
+      jumpInputDecorationsRef.current?.clear();
+    };
+  }, []);
 
   const handleConfirmClear = () => {
     clearAll();
@@ -234,12 +316,14 @@ export default function App() {
           onAddExclusion={addExclusion}
           onUpdateExclusion={updateExclusion}
           onRemoveExclusion={removeExclusion}
+          onClearExclusions={clearExclusions}
           keyPathFilter={keyPathFilter}
           availableKeyPaths={availableKeyPaths}
           onKeyPathModeChange={setKeyPathFilterMode}
           onAddKeyPathRule={addKeyPathRule}
           onUpdateKeyPathRule={updateKeyPathRule}
           onRemoveKeyPathRule={removeKeyPathRule}
+          onClearKeyPathRules={clearKeyPathRules}
           presets={allPresets}
           activePresetId={activePresetId}
           isPresetModified={isPresetModified}
@@ -292,16 +376,19 @@ export default function App() {
             onEditorMount={handleInputMount}
             onImportClick={() => fileInputRef.current?.click()}
             onLoadSample={() => {
+              const sampleExt = extension === '.yml' ? '.yaml' : extension;
               loadSampleForExtension(extension);
-              toast.success(`Loaded sample ${extension} config.`);
+              toast.success(`Loaded sample ${sampleExt} config.`);
             }}
             onFileDrop={(file) => void handleImportFile(file)}
+            onQuickExclude={handleQuickExclude}
             importedFilename={importedFilename}
           />
 
           <EditorPanel
             variant="output"
             value={output}
+            inputValue={input}
             language={language}
             format={format}
             extension={extension}
@@ -313,8 +400,11 @@ export default function App() {
             mode={mode}
             syncScroll={syncScroll}
             onToggleSyncScroll={() => setSyncScroll((prev) => !prev)}
+            diffHighlights={diffHighlights}
+            onToggleDiffHighlights={() => setDiffHighlights((prev) => !prev)}
             previewOpen={previewOpen}
             onTogglePreview={() => setPreviewOpen((prev) => !prev)}
+            onJumpToLine={handleJumpToLine}
             isDirty={isDirty}
           />
         </main>
@@ -322,7 +412,7 @@ export default function App() {
         <input
           ref={fileInputRef}
           type="file"
-          accept=".json,.yaml,.properties"
+          accept=".json,.yaml,.yml,.properties,.txt"
           className="hidden"
           onChange={handleFileInputChange}
           aria-label="Import configuration file"

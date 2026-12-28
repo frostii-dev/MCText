@@ -20,6 +20,8 @@ interface EditorControlsProps {
   onWrapTextChange: (value: boolean) => void;
   fontSize: number;
   onFontSizeChange: (size: number) => void;
+  fontSizeOpen: boolean;
+  onFontSizeOpenChange: (open: boolean) => void;
 }
 
 export function EditorControls({
@@ -31,6 +33,8 @@ export function EditorControls({
   onWrapTextChange,
   fontSize,
   onFontSizeChange,
+  fontSizeOpen,
+  onFontSizeOpenChange,
 }: EditorControlsProps) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -132,12 +136,14 @@ export function EditorControls({
       </Tooltip>
 
       <Select
+        open={fontSizeOpen}
+        onOpenChange={onFontSizeOpenChange}
         value={String(fontSize)}
         onValueChange={(next) => onFontSizeChange(Number(next))}
       >
         <SelectTrigger
           aria-label="Editor Font Size"
-          className="w-[68px] px-2 tabular-nums"
+          className="w-[74px] px-2 tabular-nums"
         >
           <SelectValue>{fontSize}px</SelectValue>
         </SelectTrigger>

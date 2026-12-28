@@ -308,7 +308,7 @@ export function extractConfigKeyPaths(
   format: ConfigFormat,
   limit = 40
 ): string[] {
-  if (!input.trim()) return [];
+  if (!input.trim() || format === 'txt') return [];
   const out: string[] = [];
   const seen = new Set<string>();
 

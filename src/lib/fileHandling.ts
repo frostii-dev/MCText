@@ -11,7 +11,8 @@ export function getMonacoLanguage(extensionOrFormat: FileExtension | ConfigForma
   const format =
     extensionOrFormat === 'json' ||
     extensionOrFormat === 'yaml' ||
-    extensionOrFormat === 'properties'
+    extensionOrFormat === 'properties' ||
+    extensionOrFormat === 'txt'
       ? extensionOrFormat
       : normalizeFormat(extensionOrFormat);
   return format ? FORMAT_MONACO_LANGUAGE[format] : 'yaml';
@@ -19,21 +20,30 @@ export function getMonacoLanguage(extensionOrFormat: FileExtension | ConfigForma
 
 export function getDefaultFilename(extension: FileExtension, importedName?: string | null): string {
   if (importedName && importedName.trim().length > 0) {
-    const base = importedName.trim().replace(/\.[^./\\]+$/, '');
-    return `${base}.converted${extension}`;
+    const trimmed = importedName.trim();
+    const base = trimmed.replace(/\.[^./\\]+$/, '');
+    const importedExt = detectExtensionFromFilename(trimmed);
+    const targetFormat = normalizeFormat(extension);
+    const effectiveExt =
+      importedExt && targetFormat === 'yaml' && normalizeFormat(importedExt) === 'yaml'
+        ? importedExt
+        : extension;
+    return `${base}.converted${effectiveExt}`;
   }
   const match = FILE_EXTENSION_OPTIONS.find((item) => item.value === extension);
   return match ? match.defaultFilename : `config.converted${extension}`;
 }
 
 /**
- * Returns the supported file extension (.json, .yaml, or .properties) or null if unsupported.
+ * Returns the supported file extension (.json, .yaml, .yml, .properties, or .txt) or null if unsupported.
  */
 export function detectExtensionFromFilename(filename: string): FileExtension | null {
   const lower = filename.toLowerCase();
   if (lower.endsWith('.json')) return '.json';
   if (lower.endsWith('.yaml')) return '.yaml';
+  if (lower.endsWith('.yml')) return '.yml';
   if (lower.endsWith('.properties')) return '.properties';
+  if (lower.endsWith('.txt')) return '.txt';
   return null;
 }
 

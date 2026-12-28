@@ -5,6 +5,8 @@ import { Button } from './ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 
 interface PresetsPopoverProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   presets: ConversionPreset[];
   activePresetId: string | null;
   isPresetModified: boolean;
@@ -33,6 +35,8 @@ function summarizePreset(preset: ConversionPreset): string {
 }
 
 export function PresetsPopover({
+  open,
+  onOpenChange,
   presets,
   activePresetId,
   isPresetModified,
@@ -41,7 +45,6 @@ export function PresetsPopover({
   onUpdateCustomPreset,
   onDeleteCustomPreset,
 }: PresetsPopoverProps) {
-  const [open, setOpen] = useState(false);
   const [newName, setNewName] = useState('');
 
   const activePreset = activePresetId
@@ -57,7 +60,7 @@ export function PresetsPopover({
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button
           type="button"

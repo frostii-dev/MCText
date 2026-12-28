@@ -17,6 +17,8 @@ import {
 import { Switch } from './ui/switch';
 
 interface ConversionRulesProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   rules: ProtectionRules;
   mode: TransformMode;
   onToggleRule: (key: ProtectionRuleKey) => void;
@@ -26,6 +28,8 @@ interface ConversionRulesProps {
 }
 
 export function ConversionRules({
+  open,
+  onOpenChange,
   rules,
   mode,
   onToggleRule,
@@ -37,7 +41,7 @@ export function ConversionRules({
   const totalCount = RULE_METADATA.length;
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={onOpenChange} modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="secondary"

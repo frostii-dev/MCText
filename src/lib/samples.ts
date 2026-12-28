@@ -52,13 +52,20 @@ view-distance=10
 custom-tag=[Server] {username} balance is %vault_eco_balance%
 accent-color=0x00FF00
 `,
+  txt: `Emerald Realms — Server Announcements
+&aWelcome <player> to &lEmerald Realms&r!
+&7Need help? Message {staff} or run <command> at spawn.
+&#FFAA00Daily bonus: %vault_eco_balance% coins waiting!
+  Indented tip with [VIP] tag and hex #FF0000 / 0x00FF00 preserved.
+`,
 };
 
 export function getSampleConfig(formatOrExtension: ConfigFormat | string): string {
   const format =
     formatOrExtension === 'json' ||
     formatOrExtension === 'yaml' ||
-    formatOrExtension === 'properties'
+    formatOrExtension === 'properties' ||
+    formatOrExtension === 'txt'
       ? formatOrExtension
       : normalizeFormat(formatOrExtension);
   return FORMAT_SAMPLES[format ?? 'yaml'];

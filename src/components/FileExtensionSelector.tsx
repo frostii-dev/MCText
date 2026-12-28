@@ -1,5 +1,9 @@
 import { FileCode2 } from 'lucide-react';
-import { FILE_EXTENSION_OPTIONS, type FileExtension } from '../conversion/types';
+import {
+  FILE_EXTENSION_SELECTOR_OPTIONS,
+  normalizeFormat,
+  type FileExtension,
+} from '../conversion/types';
 import {
   Select,
   SelectContent,
@@ -9,25 +13,50 @@ import {
 } from './ui/select';
 
 interface FileExtensionSelectorProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   value: FileExtension;
   onChange: (extension: FileExtension) => void;
 }
 
-export function FileExtensionSelector({ value, onChange }: FileExtensionSelectorProps) {
+export function FileExtensionSelector({
+  open,
+  onOpenChange,
+  value,
+  onChange,
+}: FileExtensionSelectorProps) {
+  const selectedValue: FileExtension = normalizeFormat(value) === 'yaml' ? '.yaml' : value;
+  const selectedLabel =
+    FILE_EXTENSION_SELECTOR_OPTIONS.find((opt) => opt.value === selectedValue)?.label ?? value;
+
   return (
-    <Select value={value} onValueChange={(next) => onChange(next as FileExtension)}>
+    <Select
+      open={open}
+      onOpenChange={onOpenChange}
+      value={selectedValue}
+      onValueChange={(next) => {
+        if (next === '.yaml' && normalizeFormat(value) === 'yaml') {
+          return;
+        }
+        onChange(next as FileExtension);
+      }}
+    >
       <SelectTrigger
         aria-label="File Extension"
-        className="w-[104px] px-2 font-mono text-xs"
+        className="w-[198px] px-2.5 text-xs"
       >
-        <div className="flex items-center gap-1.5 truncate">
+        <div className="flex items-center gap-1.5 min-w-0">
           <FileCode2 className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
-          <SelectValue placeholder=".yaml" />
+          <SelectValue placeholder="YAML (.yaml, .yml)">{selectedLabel}</SelectValue>
         </div>
       </SelectTrigger>
-      <SelectContent>
-        {FILE_EXTENSION_OPTIONS.map((opt) => (
-          <SelectItem key={opt.value} value={opt.value} className="font-mono">
+      <SelectContent className="min-w-[198px]">
+        {FILE_EXTENSION_SELECTOR_OPTIONS.map((opt) => (
+          <SelectItem
+            key={opt.value}
+            value={opt.value}
+            className="whitespace-nowrap"
+          >
             {opt.label}
           </SelectItem>
         ))}

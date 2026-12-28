@@ -10,19 +10,45 @@ const DropdownMenuPortal = DropdownMenuPrimitive.Portal;
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
->(({ className, sideOffset = 6, ...props }, ref) => (
-  <DropdownMenuPrimitive.Portal>
-    <DropdownMenuPrimitive.Content
-      ref={ref}
-      sideOffset={sideOffset}
-      className={cn(
-        'mctext-popover z-50 min-w-[12rem] overflow-hidden rounded-md border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-100 shadow-2xl shadow-black/50',
-        className
-      )}
-      {...props}
-    />
-  </DropdownMenuPrimitive.Portal>
-));
+>(
+  (
+    {
+      className,
+      sideOffset = 6,
+      onEscapeKeyDown,
+      onCloseAutoFocus,
+      ...props
+    },
+    ref
+  ) => {
+    const allowCloseAutoFocusRef = React.useRef(false);
+
+    return (
+      <DropdownMenuPrimitive.Portal>
+        <DropdownMenuPrimitive.Content
+          ref={ref}
+          sideOffset={sideOffset}
+          onEscapeKeyDown={(e) => {
+            allowCloseAutoFocusRef.current = true;
+            onEscapeKeyDown?.(e);
+          }}
+          onCloseAutoFocus={(e) => {
+            onCloseAutoFocus?.(e);
+            if (!e.defaultPrevented && !allowCloseAutoFocusRef.current) {
+              e.preventDefault();
+            }
+            allowCloseAutoFocusRef.current = false;
+          }}
+          className={cn(
+            'mctext-popover z-50 min-w-[12rem] overflow-hidden rounded-md border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-100 shadow-2xl shadow-black/50',
+            className
+          )}
+          {...props}
+        />
+      </DropdownMenuPrimitive.Portal>
+    );
+  }
+);
 DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName;
 
 const DropdownMenuItem = React.forwardRef<

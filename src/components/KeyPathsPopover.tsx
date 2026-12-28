@@ -1,28 +1,33 @@
 import { AlertTriangle, FolderTree, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { KeyPathFilterConfig, KeyPathFilterMode, KeyPathRule } from '../conversion/types';
 import { Button } from './ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Switch } from './ui/switch';
 
 interface KeyPathsPopoverProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   keyPathFilter: KeyPathFilterConfig;
   availableKeyPaths: string[];
   onModeChange: (mode: KeyPathFilterMode) => void;
   onAddRule: (pattern?: string) => string;
   onUpdateRule: (id: string, patch: Partial<Pick<KeyPathRule, 'pattern' | 'enabled'>>) => void;
   onRemoveRule: (id: string) => void;
+  onClearRules: () => void;
 }
 
 export function KeyPathsPopover({
+  open,
+  onOpenChange,
   keyPathFilter,
   availableKeyPaths,
   onModeChange,
   onAddRule,
   onUpdateRule,
   onRemoveRule,
+  onClearRules,
 }: KeyPathsPopoverProps) {
-  const [open, setOpen] = useState(false);
   const pendingFocusIdRef = useRef<string | null>(null);
   const inputRefs = useRef<Map<string, HTMLInputElement>>(new Map());
 
@@ -60,7 +65,7 @@ export function KeyPathsPopover({
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -231,16 +236,30 @@ export function KeyPathsPopover({
         )}
 
         <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-zinc-800 pt-2.5">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={handleAddEmpty}
-            className="h-7 gap-1.5 border border-lime-400/25 bg-lime-400/10 px-2.5 text-xs text-lime-300 hover:bg-lime-400/20 hover:text-lime-200"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Add Path</span>
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={handleAddEmpty}
+              className="h-7 gap-1.5 border border-lime-400/25 bg-lime-400/10 px-2.5 text-xs text-lime-300 hover:bg-lime-400/20 hover:text-lime-200"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add Path</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onClearRules}
+              disabled={rules.length === 0}
+              aria-label="Clear all key paths"
+              className="h-7 gap-1 px-2 text-xs text-zinc-400 hover:bg-red-950/50 hover:text-red-300 disabled:pointer-events-none disabled:opacity-40"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Clear</span>
+            </Button>
+          </div>
           <span className="font-mono text-[10px] text-zinc-500">
             Supports *, **, [0], [*]
           </span>

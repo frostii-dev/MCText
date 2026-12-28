@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { extractPreviewEntries, parseMinecraftFormattedText } from './minecraftPreview';
+import {
+  DEFAULT_LORE_COLOR,
+  DEFAULT_MOTD_COLOR,
+  extractItemLoreGroups,
+  extractMotdPreview,
+  extractPreviewEntries,
+  parseMinecraftFormattedText,
+} from './minecraftPreview';
 
 test('parseMinecraftFormattedText parses legacy codes, hex codes, MiniMessage tags, gradients, and placeholders', () => {
   const legacy = parseMinecraftFormattedText('&a&lWelcome <player> to &#FFAA00Emerald');
@@ -31,25 +38,45 @@ test('parseMinecraftFormattedText parses legacy codes, hex codes, MiniMessage ta
   assert.equal(grad.length, 3);
   assert.equal(grad[0].color, '#FF0000');
   assert.equal(grad[2].color, '#0000FF');
+
+  const vanillaLore = parseMinecraftFormattedText('Plain lore &bColored', {
+    defaultColor: DEFAULT_LORE_COLOR,
+    defaultItalic: true,
+  });
+  assert.equal(vanillaLore[0].color, DEFAULT_LORE_COLOR);
+  assert.equal(vanillaLore[0].italic, true);
+  assert.equal(vanillaLore[1].color, '#55FFFF');
+  assert.equal(vanillaLore[1].italic, false);
 });
 
-test('extractPreviewEntries extracts preview rows from YAML, JSON, and Properties', () => {
+test('extractPreviewEntries extracts preview rows and accurate 1-based line numbers from YAML, JSON, and Properties', () => {
   const yamlEntries = extractPreviewEntries(
     'server-name: "ᴇᴍᴇʀᴀʟᴅ"\nmessages:\n  join: "&aᴡᴇʟᴄᴏᴍᴇ <player>"\nmax: 200',
     'yaml'
   );
   assert.equal(yamlEntries.length, 2);
   assert.equal(yamlEntries[0].path, 'server-name');
+  assert.equal(yamlEntries[0].line, 1);
   assert.equal(yamlEntries[1].path, 'messages.join');
+  assert.equal(yamlEntries[1].line, 3);
 
-  const jsonEntries = extractPreviewEntries('{"motd":"<green>ʜɪ","count":5}', 'json');
+  const jsonEntries = extractPreviewEntries('{\n  "count": 5,\n  "motd": "<green>ʜɪ"\n}', 'json');
   assert.equal(jsonEntries.length, 1);
   assert.equal(jsonEntries[0].path, 'motd');
+  assert.equal(jsonEntries[0].line, 3);
 
-  const propEntries = extractPreviewEntries('motd=&aʜᴇʟʟᴏ\\nᴡᴏʀʟᴅ\nport=25565', 'properties');
+  const propEntries = extractPreviewEntries('# comment\nport=25565\nmotd=&aʜᴇʟʟᴏ\\nᴡᴏʀʟᴅ\n', 'properties');
   assert.equal(propEntries.length, 1);
   assert.equal(propEntries[0].path, 'motd');
   assert.equal(propEntries[0].rawText, '&aʜᴇʟʟᴏ\nᴡᴏʀʟᴅ');
+  assert.equal(propEntries[0].line, 3);
+
+  const txtEntries = extractPreviewEntries('&aʟɪɴᴇ ᴏɴᴇ\n\n<gold>ʟɪɴᴇ ᴛʜʀᴇᴇ <player>', 'txt');
+  assert.equal(txtEntries.length, 2);
+  assert.equal(txtEntries[0].path, 'line 1');
+  assert.equal(txtEntries[0].line, 1);
+  assert.equal(txtEntries[1].path, 'line 3');
+  assert.equal(txtEntries[1].line, 3);
 });
 
 test('extractPreviewEntries handles <60, 60, 100, 500, and 1000+ messages across formats without truncation', () => {
@@ -63,6 +90,7 @@ test('extractPreviewEntries handles <60, 60, 100, 500, and 1000+ messages across
     assert.equal(yamlEntries[0].path, 'msg_1');
     assert.equal(yamlEntries[count - 1].path, `msg_${count}`);
     assert.equal(yamlEntries[count - 1].rawText, `&aMessage #${count} <player>`);
+    assert.equal(yamlEntries[count - 1].line, count);
 
     const jsonObj: Record<string, string> = {};
     for (let i = 0; i < count; i++) {
@@ -79,6 +107,7 @@ test('extractPreviewEntries handles <60, 60, 100, 500, and 1000+ messages across
     const propEntries = extractPreviewEntries(propLines, 'properties');
     assert.equal(propEntries.length, count);
     assert.equal(propEntries[count - 1].path, `prop_${count}`);
+    assert.equal(propEntries[count - 1].line, count);
   }
 });
 
@@ -106,4 +135,39 @@ test('extractPreviewEntries preserves empty messages and long messages across YA
   assert.equal(propEntries[0].rawText, '');
   assert.equal(propEntries[1].path, 'long_msg');
   assert.equal(propEntries[1].rawText, longText);
+});
+
+test('extractItemLoreGroups groups list lore with sibling item title and preserves jump lines', () => {
+  const yaml = [
+    'items:',
+    '  emerald_blade:',
+    '    display-name: "&a&lEmerald Blade"',
+    '    lore:',
+    '      - "Forged in the deep caves"',
+    '      - "&7Damage: +12"',
+  ].join('\n');
+  const entries = extractPreviewEntries(yaml, 'yaml');
+  const groups = extractItemLoreGroups(entries);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].titleEntry?.rawText, '&a&lEmerald Blade');
+  assert.equal(groups[0].titleEntry?.line, 3);
+  assert.equal(groups[0].lines.length, 2);
+  assert.equal(groups[0].lines[0].entry.line, 5);
+  assert.equal(groups[0].lines[0].segments[0].color, DEFAULT_LORE_COLOR);
+  assert.equal(groups[0].lines[0].segments[0].italic, true);
+  assert.equal(groups[0].lines[1].segments[0].color, '#AAAAAA');
+});
+
+test('extractMotdPreview extracts server name, max-players, and up to two MOTD lines across formats', () => {
+  const props = 'server-name=Emerald Network\nmax-players=250\nmotd=Line One\\n&aLine Two';
+  const propEntries = extractPreviewEntries(props, 'properties');
+  const motd = extractMotdPreview(propEntries, props);
+  assert.ok(motd);
+  assert.equal(motd.serverNameText, 'Emerald Network');
+  assert.equal(motd.serverNameEntry?.line, 1);
+  assert.equal(motd.maxPlayersText, '250');
+  assert.equal(motd.lines.length, 2);
+  assert.equal(motd.lines[0].segments[0].color, DEFAULT_MOTD_COLOR);
+  assert.equal(motd.lines[0].line, 3);
+  assert.equal(motd.lines[1].segments[0].color, '#55FF55');
 });

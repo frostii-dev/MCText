@@ -3,6 +3,8 @@ import { isMap, isPair, isScalar, isSeq, parseDocument } from 'yaml';
 import { formatKeyPath, type PathSegment } from './keyPaths';
 import type { ConfigFormat } from './types';
 
+export type PreviewMode = 'chat' | 'lore' | 'motd';
+
 export interface PreviewSegment {
   text: string;
   color: string;
@@ -18,9 +20,42 @@ export interface PreviewEntry {
   path: string;
   rawText: string;
   segments: PreviewSegment[];
+  line: number;
+}
+
+export interface ParseMinecraftTextOptions {
+  defaultColor?: string;
+  defaultItalic?: boolean;
 }
 
 export const DEFAULT_MC_COLOR = '#FFFFFF';
+export const DEFAULT_LORE_COLOR = '#AA00AA';
+export const DEFAULT_MOTD_COLOR = '#AAAAAA';
+
+function buildLineOffsets(text: string): number[] {
+  const offsets = [0];
+  for (let i = 0; i < text.length; i++) {
+    if (text.charCodeAt(i) === 10) {
+      offsets.push(i + 1);
+    }
+  }
+  return offsets;
+}
+
+function offsetToLine(lineOffsets: number[], offset: number): number {
+  if (offset <= 0 || lineOffsets.length <= 1) return 1;
+  let lo = 0;
+  let hi = lineOffsets.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (lineOffsets[mid] <= offset) {
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return Math.max(1, lo);
+}
 
 export const LEGACY_COLOR_MAP: Record<string, string> = {
   '0': '#000000',
@@ -71,9 +106,20 @@ interface TextStyleState {
   obfuscated: boolean;
 }
 
-function defaultStyleState(): TextStyleState {
+function defaultStyleState(options?: ParseMinecraftTextOptions): TextStyleState {
   return {
-    color: DEFAULT_MC_COLOR,
+    color: options?.defaultColor ?? DEFAULT_MC_COLOR,
+    bold: false,
+    italic: options?.defaultItalic ?? false,
+    underline: false,
+    strikethrough: false,
+    obfuscated: false,
+  };
+}
+
+function explicitColorResetState(color: string): TextStyleState {
+  return {
+    color,
     bold: false,
     italic: false,
     underline: false,
@@ -166,9 +212,12 @@ function resolveMiniMessageColorArg(raw: string): string | null {
 /**
  * Parses legacy (& / §), hex (&#RRGGBB / §x§R§R...), and MiniMessage tags into styled segments.
  */
-export function parseMinecraftFormattedText(rawText: string): PreviewSegment[] {
+export function parseMinecraftFormattedText(
+  rawText: string,
+  options?: ParseMinecraftTextOptions
+): PreviewSegment[] {
   const segments: PreviewSegment[] = [];
-  let state = defaultStyleState();
+  let state = defaultStyleState(options);
   const colorStack: string[] = [];
   let activeGradientStops: string[] | null = null;
 
@@ -217,10 +266,7 @@ export function parseMinecraftFormattedText(rawText: string): PreviewSegment[] {
       if (secMatch) {
         flushPlain();
         const digits = secMatch[0].replace(/[§&xX]/g, '');
-        state = {
-          ...defaultStyleState(),
-          color: `#${digits.toUpperCase()}`,
-        };
+        state = explicitColorResetState(`#${digits.toUpperCase()}`);
         i += secMatch[0].length;
         continue;
       }
@@ -228,10 +274,7 @@ export function parseMinecraftFormattedText(rawText: string): PreviewSegment[] {
       const hashMatch = hashHexRe.exec(rest);
       if (hashMatch) {
         flushPlain();
-        state = {
-          ...defaultStyleState(),
-          color: `#${hashMatch[1].toUpperCase()}`,
-        };
+        state = explicitColorResetState(`#${hashMatch[1].toUpperCase()}`);
         i += hashMatch[0].length;
         continue;
       }
@@ -239,10 +282,7 @@ export function parseMinecraftFormattedText(rawText: string): PreviewSegment[] {
       const code = rawText[i + 1].toLowerCase();
       if (LEGACY_COLOR_MAP[code]) {
         flushPlain();
-        state = {
-          ...defaultStyleState(),
-          color: LEGACY_COLOR_MAP[code],
-        };
+        state = explicitColorResetState(LEGACY_COLOR_MAP[code]);
         i += 2;
         continue;
       }
@@ -278,7 +318,7 @@ export function parseMinecraftFormattedText(rawText: string): PreviewSegment[] {
       }
       if (code === 'r') {
         flushPlain();
-        state = defaultStyleState();
+        state = defaultStyleState(options);
         activeGradientStops = null;
         colorStack.length = 0;
         i += 2;
@@ -342,14 +382,14 @@ export function parseMinecraftFormattedText(rawText: string): PreviewSegment[] {
             /^#[0-9a-f]{3,6}$/i.test(tagName)
           ) {
             flushPlain();
-            state.color = colorStack.pop() ?? DEFAULT_MC_COLOR;
+            state.color = colorStack.pop() ?? (options?.defaultColor ?? DEFAULT_MC_COLOR);
             i += tagMatch[0].length;
             continue;
           }
         } else {
           if (tagName === 'reset' || tagName === 'r') {
             flushPlain();
-            state = defaultStyleState();
+            state = defaultStyleState(options);
             activeGradientStops = null;
             colorStack.length = 0;
             i += tagMatch[0].length;
@@ -461,6 +501,7 @@ export function parseMinecraftFormattedText(rawText: string): PreviewSegment[] {
 function collectJsonPreviewEntries(
   node: JsonNode,
   rawInput: string,
+  lineOffsets: number[],
   path: PathSegment[],
   out: PreviewEntry[]
 ): void {
@@ -472,7 +513,7 @@ function collectJsonPreviewEntries(
           keyNode.type === 'string' && typeof keyNode.value === 'string'
             ? keyNode.value
             : String(keyNode.value ?? '');
-        collectJsonPreviewEntries(prop.children[1], rawInput, [...path, key], out);
+        collectJsonPreviewEntries(prop.children[1], rawInput, lineOffsets, [...path, key], out);
       }
     }
     return;
@@ -480,7 +521,7 @@ function collectJsonPreviewEntries(
 
   if (node.type === 'array' && node.children) {
     for (let i = 0; i < node.children.length; i++) {
-      collectJsonPreviewEntries(node.children[i], rawInput, [...path, i], out);
+      collectJsonPreviewEntries(node.children[i], rawInput, lineOffsets, [...path, i], out);
     }
     return;
   }
@@ -492,11 +533,17 @@ function collectJsonPreviewEntries(
       path: formatKeyPath(path) || '(root)',
       rawText: decoded,
       segments: parseMinecraftFormattedText(decoded),
+      line: offsetToLine(lineOffsets, node.offset),
     });
   }
 }
 
-function collectYamlPreviewEntries(node: unknown, path: PathSegment[], out: PreviewEntry[]): void {
+function collectYamlPreviewEntries(
+  node: unknown,
+  lineOffsets: number[],
+  path: PathSegment[],
+  out: PreviewEntry[]
+): void {
   if (isMap(node)) {
     for (const item of node.items) {
       if (isPair(item)) {
@@ -506,6 +553,7 @@ function collectYamlPreviewEntries(node: unknown, path: PathSegment[], out: Prev
             : '';
         collectYamlPreviewEntries(
           item.value,
+          lineOffsets,
           keyName ? [...path, keyName] : path,
           out
         );
@@ -516,16 +564,19 @@ function collectYamlPreviewEntries(node: unknown, path: PathSegment[], out: Prev
 
   if (isSeq(node)) {
     for (let i = 0; i < node.items.length; i++) {
-      collectYamlPreviewEntries(node.items[i], [...path, i], out);
+      collectYamlPreviewEntries(node.items[i], lineOffsets, [...path, i], out);
     }
     return;
   }
 
   if (isScalar(node) && typeof node.value === 'string') {
+    const range = (node as { range?: [number, number, number] | null }).range;
+    const startOffset = Array.isArray(range) && typeof range[0] === 'number' ? range[0] : 0;
     out.push({
       path: formatKeyPath(path) || '(root)',
       rawText: node.value,
       segments: parseMinecraftFormattedText(node.value),
+      line: offsetToLine(lineOffsets, startOffset),
     });
   }
 }
@@ -604,6 +655,7 @@ function collectPropertiesPreviewEntries(output: string): PreviewEntry[] {
       pos++;
     }
 
+    const entryLine = i + 1;
     const rawKey = line.slice(keyStart, keyEnd).replace(/\\(.)/g, '$1').trim();
     let combinedVal = line.slice(valStart);
     let last = line;
@@ -637,9 +689,28 @@ function collectPropertiesPreviewEntries(output: string): PreviewEntry[] {
         path: rawKey,
         rawText: decoded,
         segments: parseMinecraftFormattedText(decoded),
+        line: entryLine,
       });
     }
     i++;
+  }
+
+  return entries;
+}
+
+function collectPlaintextPreviewEntries(output: string): PreviewEntry[] {
+  const entries: PreviewEntry[] = [];
+  const lines = output.split(/\r?\n/);
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim().length === 0) continue;
+    entries.push({
+      path: `line ${i + 1}`,
+      rawText: line,
+      segments: parseMinecraftFormattedText(line),
+      line: i + 1,
+    });
   }
 
   return entries;
@@ -654,12 +725,13 @@ export function extractPreviewEntries(
 ): PreviewEntry[] {
   if (!output.trim()) return [];
   const entries: PreviewEntry[] = [];
+  const lineOffsets = buildLineOffsets(output);
 
   try {
     if (format === 'json') {
       const tree = parseTree(output, [], { allowTrailingComma: false, disallowComments: true });
       if (tree) {
-        collectJsonPreviewEntries(tree, output, [], entries);
+        collectJsonPreviewEntries(tree, output, lineOffsets, [], entries);
       }
     } else if (format === 'yaml') {
       const doc = parseDocument(output, {
@@ -668,14 +740,229 @@ export function extractPreviewEntries(
         uniqueKeys: false,
       });
       if (doc.errors.length === 0 && doc.contents) {
-        collectYamlPreviewEntries(doc.contents, [], entries);
+        collectYamlPreviewEntries(doc.contents, lineOffsets, [], entries);
       }
     } else if (format === 'properties') {
       return collectPropertiesPreviewEntries(output);
+    } else if (format === 'txt') {
+      return collectPlaintextPreviewEntries(output);
     }
   } catch {
     return [];
   }
 
   return entries;
+}
+
+export interface ItemLoreLine {
+  entry: PreviewEntry;
+  segments: PreviewSegment[];
+}
+
+export interface ItemLoreGroup {
+  id: string;
+  label: string;
+  titleEntry: PreviewEntry | null;
+  titleSegments: PreviewSegment[];
+  fallbackTitle: string;
+  lines: ItemLoreLine[];
+}
+
+const TITLE_KEY_NAMES = ['display-name', 'display_name', 'displayname', 'name', 'title', 'server-name', 'server_name'];
+
+function leafKeyName(path: string): string {
+  const withoutIndex = path.replace(/\[\d+\]$/, '');
+  const parts = withoutIndex.split('.');
+  return (parts[parts.length - 1] ?? withoutIndex).toLowerCase();
+}
+
+function parentPathOfArray(path: string): string | null {
+  const match = /^(.*)\[\d+\]$/.exec(path);
+  return match ? match[1] : null;
+}
+
+function findBestTitleEntry(
+  entries: PreviewEntry[],
+  siblingPrefix: string | null
+): PreviewEntry | null {
+  if (siblingPrefix) {
+    const parentDotIdx = siblingPrefix.lastIndexOf('.');
+    const containerPrefix = parentDotIdx > 0 ? siblingPrefix.slice(0, parentDotIdx + 1) : '';
+    if (containerPrefix) {
+      for (const candidate of entries) {
+        if (!candidate.path.startsWith(containerPrefix)) continue;
+        if (TITLE_KEY_NAMES.includes(leafKeyName(candidate.path))) {
+          return candidate;
+        }
+      }
+    }
+  }
+
+  for (const preferredKey of TITLE_KEY_NAMES) {
+    const hit = entries.find((e) => !/\[\d+\]$/.test(e.path) && leafKeyName(e.path) === preferredKey);
+    if (hit) return hit;
+  }
+
+  return null;
+}
+
+/**
+ * Organizes extracted config entries into realistic Minecraft Item Lore tooltip groups.
+ */
+export function extractItemLoreGroups(entries: PreviewEntry[]): ItemLoreGroup[] {
+  if (entries.length === 0) return [];
+
+  const arrayGroupMap = new Map<string, PreviewEntry[]>();
+  for (const entry of entries) {
+    const parent = parentPathOfArray(entry.path);
+    if (!parent) continue;
+    const list = arrayGroupMap.get(parent) ?? [];
+    list.push(entry);
+    arrayGroupMap.set(parent, list);
+  }
+
+  if (arrayGroupMap.size > 0) {
+    const groups: ItemLoreGroup[] = [];
+    for (const [groupPath, groupEntries] of arrayGroupMap.entries()) {
+      const titleEntry = findBestTitleEntry(entries, groupPath);
+      const leaf = leafKeyName(groupPath) || groupPath;
+      groups.push({
+        id: groupPath,
+        label: groupPath,
+        titleEntry,
+        titleSegments: titleEntry
+          ? parseMinecraftFormattedText(titleEntry.rawText, { defaultColor: '#FFFFFF' })
+          : [],
+        fallbackTitle: leaf,
+        lines: groupEntries.map((entry) => ({
+          entry,
+          segments: parseMinecraftFormattedText(entry.rawText, {
+            defaultColor: DEFAULT_LORE_COLOR,
+            defaultItalic: true,
+          }),
+        })),
+      });
+    }
+    return groups;
+  }
+
+  const titleEntry = findBestTitleEntry(entries, null);
+  const bodyEntries = entries.filter((e) => e !== titleEntry);
+  const loreLines = (bodyEntries.length > 0 ? bodyEntries : entries).map((entry) => ({
+    entry,
+    segments: parseMinecraftFormattedText(entry.rawText, {
+      defaultColor: DEFAULT_LORE_COLOR,
+      defaultItalic: true,
+    }),
+  }));
+
+  return [
+    {
+      id: 'all-strings',
+      label: 'All Config Strings',
+      titleEntry,
+      titleSegments: titleEntry
+        ? parseMinecraftFormattedText(titleEntry.rawText, { defaultColor: '#FFFFFF' })
+        : [],
+      fallbackTitle: 'Item Preview',
+      lines: loreLines,
+    },
+  ];
+}
+
+export interface MotdLinePreview {
+  text: string;
+  segments: PreviewSegment[];
+  line: number;
+  path: string;
+}
+
+export interface MotdPreviewData {
+  serverNameEntry: PreviewEntry | null;
+  serverNameSegments: PreviewSegment[];
+  serverNameText: string;
+  maxPlayersText: string;
+  sourceLabel: string;
+  lines: MotdLinePreview[];
+}
+
+/**
+ * Builds a Minecraft Multiplayer server-list MOTD preview from converted config entries.
+ */
+export function extractMotdPreview(entries: PreviewEntry[], rawOutput: string): MotdPreviewData | null {
+  if (entries.length === 0) return null;
+
+  const serverNameEntry =
+    entries.find((e) => {
+      const leaf = leafKeyName(e.path);
+      return leaf === 'server-name' || leaf === 'server_name' || leaf === 'servername';
+    }) ??
+    entries.find((e) => {
+      const leaf = leafKeyName(e.path);
+      return leaf === 'display-name' || leaf === 'display_name' || leaf === 'name' || leaf === 'title';
+    }) ??
+    null;
+
+  const maxPlayersMatch = /(?:max[-_]players|maxPlayers)["']?\s*[:=]\s*(\d+)/i.exec(rawOutput);
+  const maxPlayersText = maxPlayersMatch ? maxPlayersMatch[1] : '200';
+
+  const arrayMotdLines = entries.filter((e) => {
+    const parent = parentPathOfArray(e.path);
+    return parent ? /motd/i.test(parent) : false;
+  });
+
+  let lines: MotdLinePreview[] = [];
+  let sourceLabel = 'Config Preview';
+
+  if (arrayMotdLines.length > 0) {
+    sourceLabel = parentPathOfArray(arrayMotdLines[0].path) ?? 'motd';
+    lines = arrayMotdLines.slice(0, 2).map((entry) => ({
+      text: entry.rawText,
+      segments: parseMinecraftFormattedText(entry.rawText, { defaultColor: DEFAULT_MOTD_COLOR }),
+      line: entry.line,
+      path: entry.path,
+    }));
+  } else {
+    const directMotd = entries.find((e) => {
+      const leaf = leafKeyName(e.path);
+      return leaf === 'motd' || leaf === 'server-motd' || leaf === 'description';
+    });
+
+    if (directMotd) {
+      sourceLabel = directMotd.path;
+      const splitLines = directMotd.rawText.split(/\r?\n/).slice(0, 2);
+      lines = splitLines.map((lineText) => ({
+        text: lineText,
+        segments: parseMinecraftFormattedText(lineText, { defaultColor: DEFAULT_MOTD_COLOR }),
+        line: directMotd.line,
+        path: directMotd.path,
+      }));
+    } else {
+      const pool = entries.filter((e) => e !== serverNameEntry && e.rawText.trim().length > 0);
+      const chosen = (pool.length > 0 ? pool : entries).slice(0, 2);
+      sourceLabel = chosen.map((c) => c.path).join(' · ');
+      lines = chosen.flatMap((entry) =>
+        entry.rawText
+          .split(/\r?\n/)
+          .slice(0, 2)
+          .map((lineText) => ({
+            text: lineText,
+            segments: parseMinecraftFormattedText(lineText, { defaultColor: DEFAULT_MOTD_COLOR }),
+            line: entry.line,
+            path: entry.path,
+          }))
+      ).slice(0, 2);
+    }
+  }
+
+  return {
+    serverNameEntry,
+    serverNameSegments: serverNameEntry
+      ? parseMinecraftFormattedText(serverNameEntry.rawText, { defaultColor: '#FFFFFF' })
+      : parseMinecraftFormattedText('Minecraft Server', { defaultColor: '#FFFFFF' }),
+    serverNameText: serverNameEntry?.rawText || 'Minecraft Server',
+    maxPlayersText,
+    sourceLabel,
+    lines,
+  };
 }
