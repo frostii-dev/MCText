@@ -17,7 +17,7 @@ Primary technical reference and development guide for **MC Text**.
   - `jsonc-parser` (non-destructive span edits via `parseTree` + `applyEdits`)
   - `yaml` (comment- and style-preserving AST document manipulation via `parseDocument`)
   - Custom line/escape/continuation-preserving Java `.properties` parser (`src/conversion/properties.ts`)
-- **UI Primitives & Feedback**: Radix UI (`dialog`, `dropdown-menu`, `popover`, `select`, `switch`, `tooltip`, `slot`), `lucide-react`, `sonner`, `class-variance-authority`, `clsx`, `tailwind-merge`
+- **UI Primitives & Feedback**: Radix UI (`dialog`, `dropdown-menu`, `popover`, `switch`, `tooltip`, `slot`; `src/components/ui/select.tsx` is built on `@radix-ui/react-popover` + ARIA listbox), `lucide-react`, `sonner`, `class-variance-authority`, `clsx`, `tailwind-merge`
 - **Tests**: Node.js built-in test runner (`node:test` + `node:assert/strict`) executed with `tsx`
 
 ### Supported File Formats

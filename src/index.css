@@ -179,17 +179,6 @@
   }
 }
 
-@keyframes mctext-popover-out {
-  from {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-3px) scale(0.98);
-  }
-}
-
 @keyframes mctext-dialog-in {
   from {
     opacity: 0;
@@ -209,17 +198,6 @@
   to {
     opacity: 0;
     transform: scale(0.98);
-  }
-}
-
-@keyframes mctext-slide-down {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }
 
@@ -243,10 +221,6 @@
 .mctext-popover[data-state="closed"] {
   display: none;
   pointer-events: none;
-}
-
-.mctext-banner-enter {
-  animation: mctext-slide-down 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .mctext-fade-enter {

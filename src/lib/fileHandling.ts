@@ -72,11 +72,6 @@ export function detectExtensionFromContent(content: string): FileExtension | nul
   return null;
 }
 
-export function detectFormatFromContent(content: string): ConfigFormat | null {
-  const ext = detectExtensionFromContent(content);
-  return ext ? normalizeFormat(ext) : null;
-}
-
 export function isSupportedUploadFile(file: File): boolean {
   return detectFormatFromFilename(file.name) !== null;
 }

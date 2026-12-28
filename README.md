@@ -198,7 +198,7 @@ Verified dependencies used by MCText in `package.json`:
 - **Framework & Language**: React (`react`, `react-dom` `^19.0.1`), TypeScript (`^7.0.2`)
 - **Build Tool**: Vite (`^8.3.0`), `@vitejs/plugin-react` (`^6.1.1`)
 - **Styling**: Tailwind CSS (`^4.3.3`, `@tailwindcss/vite` `^4.3.3`)
-- **UI Primitives & Utilities**: Radix UI (`dialog`, `dropdown-menu`, `popover`, `select`, `switch`, `tooltip`, `slot`), local UI wrapper components in `src/components/ui/`, `lucide-react` (`^0.546.0`), `sonner` (`^2.0.8`), `class-variance-authority`, `clsx`, `tailwind-merge`
+- **UI Primitives & Utilities**: Radix UI (`dialog`, `dropdown-menu`, `popover`, `switch`, `tooltip`, `slot`; custom `select` wrapper built on `@radix-ui/react-popover`), local UI wrapper components in `src/components/ui/`, `lucide-react` (`^0.546.0`), `sonner` (`^2.0.8`), `class-variance-authority`, `clsx`, `tailwind-merge`
 - **Editors**: `monaco-editor` (`^0.58.0`), `@monaco-editor/react` (`^4.7.0`)
 - **Parsing**: `jsonc-parser` (`^3.3.1`), `yaml` (`^2.9.1`), and a custom line/escape-preserving Java `.properties` parser
 - **Testing & Deployment**: `tsx` (`^4.21.0`) with `node:test`, `gh-pages` (`^6.3.0`)
