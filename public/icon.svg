@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="MCText">
+  <title>MCText</title>
+  <!-- Crisp dark charcoal base with inset subtle lime rim (no outer fringe on light surfaces) -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="#111114" />
+  <rect
+    x="26"
+    y="26"
+    width="460"
+    height="460"
+    rx="98"
+    fill="none"
+    stroke="#a3e635"
+    stroke-opacity="0.34"
+    stroke-width="8"
+  />
+  <!-- Geometric config braces framing text conversion mark -->
+  <path
+    d="M172 134 H142 V224 L110 256 L142 288 V378 H172"
+    fill="none"
+    stroke="#a3e635"
+    stroke-width="30"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M340 134 H370 V224 L402 256 L370 288 V378 H340"
+    fill="none"
+    stroke="#a3e635"
+    stroke-width="30"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Original input text bar -->
+  <rect x="194" y="164" width="124" height="32" rx="16" fill="#f4f4f5" />
+  <!-- Conversion arrow -->
+  <path
+    d="M256 222 V282 M228 256 L256 284 L284 256"
+    fill="none"
+    stroke="#bef264"
+    stroke-width="20"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Converted output text bars -->
+  <rect x="194" y="314" width="66" height="32" rx="16" fill="#a3e635" />
+  <rect x="276" y="314" width="42" height="32" rx="16" fill="#a3e635" />
+</svg>

@@ -1,4 +1,4 @@
-import { Braces, Copy, Download, Trash2 } from 'lucide-react';
+import { Copy, Download, Trash2 } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import type {
   ConversionPreset,
@@ -16,6 +16,7 @@ import { EditorControls } from './EditorControls';
 import { ExcludedStringsPopover } from './ExcludedStringsPopover';
 import { FileExtensionSelector } from './FileExtensionSelector';
 import { KeyPathsPopover } from './KeyPathsPopover';
+import { MCTextLogo } from './MCTextLogo';
 import { PresetsPopover } from './PresetsPopover';
 import { Button } from './ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
@@ -133,15 +134,13 @@ export function Toolbar({
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="mr-0.5 flex items-center gap-1.5 select-none whitespace-nowrap shrink-0">
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-lime-400/15 border border-lime-400/35 transition-colors duration-150 hover:bg-lime-400/20">
-                  <Braces className="h-3.5 w-3.5 text-lime-400" />
-                </div>
+                <MCTextLogo className="h-7 w-7 shrink-0 transition-transform duration-150 hover:scale-[1.03]" />
                 <span className="text-sm font-semibold tracking-tight text-zinc-100">
                   MC Text
                 </span>
               </div>
             </TooltipTrigger>
-            <TooltipContent>MC Text — Minecraft Config Text Converter</TooltipContent>
+            <TooltipContent>MCText — Minecraft Config Text Converter</TooltipContent>
           </Tooltip>
 
           <div className="hidden h-5 w-px bg-zinc-800 sm:block" aria-hidden="true" />

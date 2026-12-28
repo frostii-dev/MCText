@@ -42,7 +42,8 @@ In the File Extension dropdown (`FILE_EXTENSION_SELECTOR_OPTIONS`), `.yaml` and 
 
 ```text
 /
-├── index.html                        # Entry HTML, Google Fonts (Inter + JetBrains Mono), dark root class
+├── index.html                        # Entry HTML, Google Fonts (Inter + JetBrains Mono), favicons, manifest, dark root class
+├── public/                           # Master & small-size icon assets (SVG, PNG, ICO) + site.webmanifest
 ├── package.json                      # Scripts (dev, build, lint, deploy) and dependencies
 ├── tsconfig.json                     # TypeScript compiler configuration (noEmit, bundler resolution)
 ├── vite.config.ts                    # Vite config (base "/MCText/", Tailwind, asset copy, HMR control)
@@ -84,6 +85,7 @@ In the File Extension dropdown (`FILE_EXTENSION_SELECTOR_OPTIONS`), `.yaml` and 
         ├── ConversionRules.tsx       # Transform mode switcher & 6 protection rule toggles
         ├── ExcludedStringsPopover.tsx# Exact & regex string exclusion manager
         ├── KeyPathsPopover.tsx       # Include/Exclude key-path rules + quick-pick path chips
+        ├── MCTextLogo.tsx            # Inline SVG brand mark matching `public/icon.svg`
         ├── PresetsPopover.tsx        # Built-in & custom preset switcher and snapshot saver
         ├── FileExtensionSelector.tsx # `JSON (.json)` / `YAML (.yaml, .yml)` / `Properties (.properties)` / `Plain Text (.txt)` selector
         ├── EditorControls.tsx        # Segmented `[Convert | Auto Convert]` group, Wrap toggle, font size
@@ -157,6 +159,7 @@ Implemented in `src/conversion/exclusions.ts` and `src/components/ExcludedString
 ## 5. UI and Editor Guidelines
 
 - **Theme**: Neutral dark gray (`zinc-950` / `zinc-900` / `zinc-800` / `zinc-100` / `zinc-400`, `#0e0e11` read-only output surface) with lime green (`lime-400` / `lime-300` / `lime-500`) primary accents. Avoid blue-gray, navy, or purple undertones.
+- **Branding & Icons**: Keep the custom geometric charcoal (`#111114`) + lime (`#a3e635`) braces/conversion mark consistent across `public/icon.svg` (master `512×512`), `public/favicon.svg` (small-size `64×64` optical variant), PNG/ICO favicons (`16`, `32`, `48`), `apple-touch-icon.png` (`180`), app icons (`192`, `512`, maskable `512`), `public/site.webmanifest`, and `src/components/MCTextLogo.tsx`. Reference static `public/` assets in `index.html` using relative `./` paths so both Vite dev server and `base: "/MCText/"` production builds serve real MIME types without double-prefixing.
 - **Typography**: `Inter` for UI copy and `JetBrains Mono` for editors, paths, and monospace tokens (`index.html` and `src/index.css`).
 - **Side-by-Side Monaco Editors (`EditorPanel.tsx`, `monacoSetup.ts`)**:
   - Left editor (`variant="input"`) is editable with a `lime-400` caret; right editor (`variant="output"`) is `readOnly: true` & `domReadOnly: true` with its caret hidden via scoped `.mctext-output-editor` CSS in `src/index.css`.
