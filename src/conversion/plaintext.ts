@@ -1,13 +1,15 @@
 import { convertProtectedText } from './protection';
-import type { ConversionOptions, ConversionResult } from './types';
+import type { ConversionOptions, ConversionResult, FieldNameExclusion } from './types';
 
 /**
  * Converts an entire plaintext (.txt) document through the shared protection
  * and exclusion pipeline while preserving line breaks, indentation, and whitespace.
+ * Field-name exclusions do not apply to unstructured plaintext files.
  */
 export function convertPlaintext(
   input: string,
-  options: ConversionOptions
+  options: ConversionOptions,
+  _fieldNameExclusions?: readonly FieldNameExclusion[]
 ): ConversionResult {
   if (input.length === 0) {
     return {

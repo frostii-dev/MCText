@@ -7,6 +7,7 @@ import {
   type ConversionStats,
   type ExclusionMatchMode,
   type ExclusionRule,
+  type FieldNameExclusion,
   type FileExtension,
   type KeyPathFilterConfig,
   type KeyPathFilterMode,
@@ -18,7 +19,7 @@ import type { PreviewMode } from '../conversion/minecraftPreview';
 
 export const SESSION_STORAGE_KEY = 'mctext.session.v1';
 export const LEGACY_SESSION_STORAGE_KEYS = ['mctext-session-v1'] as const;
-export const SESSION_STORAGE_VERSION = 5;
+export const SESSION_STORAGE_VERSION = 6;
 const MIN_MIGRATABLE_VERSION = 1;
 
 export const VALID_EXTENSIONS: readonly FileExtension[] = FILE_EXTENSION_OPTIONS.map(
@@ -48,6 +49,7 @@ export interface PersistedSessionState {
   rules: ProtectionRules;
   mode: TransformMode;
   exclusions: ExclusionRule[];
+  fieldNameExclusions: FieldNameExclusion[];
   keyPathFilter: KeyPathFilterConfig;
   presets: ConversionPreset[];
   activePresetId: string | null;
@@ -208,6 +210,52 @@ function sanitizeExclusions(raw: unknown, allowLegacyFormat = false): ExclusionR
   return sanitized;
 }
 
+function sanitizeFieldNameExclusions(raw: unknown): FieldNameExclusion[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+
+  const sanitized: FieldNameExclusion[] = [];
+  const seenIds = new Set<string>();
+
+  for (let i = 0; i < raw.length; i++) {
+    const item = raw[i];
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      continue;
+    }
+
+    const record = item as Record<string, unknown>;
+    if (typeof record.pattern !== 'string') {
+      continue;
+    }
+
+    if (
+      typeof record.mode !== 'string' ||
+      !VALID_EXCLUSION_MODES.includes(record.mode as ExclusionMatchMode)
+    ) {
+      continue;
+    }
+
+    let id =
+      typeof record.id === 'string' && record.id.trim().length > 0
+        ? record.id
+        : `fne-${i + 1}`;
+    while (seenIds.has(id)) {
+      id = `${id}-${i + 1}`;
+    }
+    seenIds.add(id);
+
+    sanitized.push({
+      id,
+      pattern: record.pattern,
+      mode: record.mode as ExclusionMatchMode,
+      enabled: typeof record.enabled === 'boolean' ? record.enabled : true,
+    });
+  }
+
+  return sanitized;
+}
+
 function sanitizeKeyPathFilter(raw: unknown): KeyPathFilterConfig {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { mode: DEFAULT_KEY_PATH_FILTER.mode, rules: [] };
@@ -280,6 +328,7 @@ function sanitizePresets(raw: unknown): ConversionPreset[] {
       mode,
       rules: sanitizeRules(record.rules),
       exclusions: sanitizeExclusions(record.exclusions),
+      fieldNameExclusions: sanitizeFieldNameExclusions(record.fieldNameExclusions),
       keyPathFilter: sanitizeKeyPathFilter(record.keyPathFilter),
     });
   }
@@ -305,6 +354,7 @@ export function buildPersistedPayload(state: SessionStateInput): PersistedSessio
     rules: sanitizeRules(state.rules),
     mode: VALID_MODES.includes(state.mode) ? state.mode : 'smallCaps',
     exclusions: sanitizeExclusions(state.exclusions),
+    fieldNameExclusions: sanitizeFieldNameExclusions(state.fieldNameExclusions),
     keyPathFilter: sanitizeKeyPathFilter(state.keyPathFilter),
     presets: sanitizePresets(state.presets),
     activePresetId:
@@ -336,7 +386,7 @@ function readRawSessionPayload(target: StorageLike): string | null {
 
 /**
  * Safely loads, migrates, and validates persisted session state from sessionStorage.
- * Migrates schema versions 1..4 forward to the current schema and returns null
+ * Migrates schema versions 1..5 forward to the current schema and returns null
  * if storage is unavailable, empty, malformed, or from an incompatible version.
  */
 export function loadSessionState(storage?: StorageLike | null): PersistedSessionState | null {
@@ -396,6 +446,7 @@ export function loadSessionState(storage?: StorageLike | null): PersistedSession
       rules: sanitizeRules(data.rules),
       mode,
       exclusions: sanitizeExclusions(data.exclusions, isLegacyVersion),
+      fieldNameExclusions: sanitizeFieldNameExclusions(data.fieldNameExclusions),
       keyPathFilter: sanitizeKeyPathFilter(data.keyPathFilter),
       presets: sanitizePresets(data.presets),
       activePresetId:

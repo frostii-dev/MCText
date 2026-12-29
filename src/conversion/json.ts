@@ -6,9 +6,19 @@ import {
   type Node,
   type ParseError,
 } from 'jsonc-parser';
+import {
+  compileFieldNameMatchers,
+  doesKeyMatchFieldNameExclusion,
+  type FieldNameMatcher,
+} from './fieldNameExclusions';
 import { shouldConvertKeyPath, type PathSegment } from './keyPaths';
 import { convertProtectedText } from './protection';
-import { EMPTY_STATS, type ConversionOptions, type ConversionResult } from './types';
+import {
+  EMPTY_STATS,
+  type ConversionOptions,
+  type ConversionResult,
+  type FieldNameExclusion,
+} from './types';
 
 function offsetToLineColumn(text: string, offset: number): { line: number; column: number } {
   let line = 1;
@@ -34,6 +44,7 @@ function collectStringValueEdits(
     protectedTokens: number;
     stringsSkippedByPath: number;
   },
+  fieldNameMatchers: readonly FieldNameMatcher[],
   pathSegments: PathSegment[] = []
 ): void {
   if (node.type === 'object' && node.children) {
@@ -43,8 +54,21 @@ function collectStringValueEdits(
         const keyNode = prop.children[0];
         const keyName =
           keyNode.type === 'string' && typeof keyNode.value === 'string' ? keyNode.value : null;
+        // Precedence: field-name exclusions are an absolute exclusion layer and skip the
+        // entire value subtree regardless of key-path `include` vs `exclude` mode.
+        if (keyName !== null && doesKeyMatchFieldNameExclusion(keyName, fieldNameMatchers)) {
+          continue;
+        }
         const nextPath = keyName !== null ? [...pathSegments, keyName] : pathSegments;
-        collectStringValueEdits(prop.children[1], input, options, edits, counters, nextPath);
+        collectStringValueEdits(
+          prop.children[1],
+          input,
+          options,
+          edits,
+          counters,
+          fieldNameMatchers,
+          nextPath
+        );
       }
     }
     return;
@@ -52,10 +76,15 @@ function collectStringValueEdits(
 
   if (node.type === 'array' && node.children) {
     for (let i = 0; i < node.children.length; i++) {
-      collectStringValueEdits(node.children[i], input, options, edits, counters, [
-        ...pathSegments,
-        i,
-      ]);
+      collectStringValueEdits(
+        node.children[i],
+        input,
+        options,
+        edits,
+        counters,
+        fieldNameMatchers,
+        [...pathSegments, i]
+      );
     }
     return;
   }
@@ -89,7 +118,11 @@ function collectStringValueEdits(
   }
 }
 
-export function convertJson(input: string, options: ConversionOptions): ConversionResult {
+export function convertJson(
+  input: string,
+  options: ConversionOptions,
+  fieldNameExclusions?: readonly FieldNameExclusion[]
+): ConversionResult {
   if (input.trim().length === 0) {
     return {
       ok: true,
@@ -157,7 +190,8 @@ export function convertJson(input: string, options: ConversionOptions): Conversi
     stringsSkippedByPath: 0,
   };
 
-  collectStringValueEdits(tree, input, options, edits, counters);
+  const fieldNameMatchers = compileFieldNameMatchers(fieldNameExclusions);
+  collectStringValueEdits(tree, input, options, edits, counters, fieldNameMatchers);
 
   const output = edits.length > 0 ? applyEdits(input, edits) : input;
   const stats =

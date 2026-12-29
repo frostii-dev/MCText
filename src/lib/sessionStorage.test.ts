@@ -53,6 +53,10 @@ function createSampleState(overrides: Partial<SessionStateInput> = {}): SessionS
       { id: 'ex-1', pattern: 'Minecraft Server', mode: 'exact', enabled: true, negate: false },
       { id: 'ex-2', pattern: 'https?://\\S+', mode: 'regex', enabled: false, negate: true },
     ],
+    fieldNameExclusions: [
+      { id: 'fne-1', pattern: 'raw', mode: 'exact', enabled: true },
+      { id: 'fne-2', pattern: '^meta_', mode: 'regex', enabled: false },
+    ],
     keyPathFilter: {
       mode: 'include',
       rules: [
@@ -68,6 +72,7 @@ function createSampleState(overrides: Partial<SessionStateInput> = {}): SessionS
         mode: 'uppercase',
         rules: { ...DEFAULT_PROTECTION_RULES, hexColors: false },
         exclusions: [{ id: 'ex-p1', pattern: 'Hub', mode: 'exact', enabled: true }],
+        fieldNameExclusions: [{ id: 'fne-p1', pattern: 'raw', mode: 'exact', enabled: true }],
         keyPathFilter: {
           mode: 'exclude',
           rules: [{ id: 'kp-p1', pattern: 'database.**', enabled: true }],
@@ -121,6 +126,10 @@ test('Session persistence saves and restores all editor state, preferences, rule
     { id: 'ex-1', pattern: 'Minecraft Server', mode: 'exact', enabled: true, negate: false },
     { id: 'ex-2', pattern: 'https?://\\S+', mode: 'regex', enabled: false, negate: true },
   ]);
+  assert.deepEqual(restored.fieldNameExclusions, [
+    { id: 'fne-1', pattern: 'raw', mode: 'exact', enabled: true },
+    { id: 'fne-2', pattern: '^meta_', mode: 'regex', enabled: false },
+  ]);
   assert.deepEqual(restored.keyPathFilter, {
     mode: 'include',
     rules: [
@@ -130,6 +139,9 @@ test('Session persistence saves and restores all editor state, preferences, rule
   });
   assert.equal(restored.presets.length, 1);
   assert.equal(restored.presets[0].name, 'My Server Preset');
+  assert.deepEqual(restored.presets[0].fieldNameExclusions, [
+    { id: 'fne-p1', pattern: 'raw', mode: 'exact', enabled: true },
+  ]);
   assert.equal(restored.presets[0].keyPathFilter.rules[0].pattern, 'database.**');
   assert.equal(restored.activePresetId, 'custom-1');
   assert.equal(restored.previewOpen, false);
@@ -269,6 +281,14 @@ test('Malformed JSON, unsupported schema versions, invalid fields, throwing stor
         { id: '', pattern: 'ServerName', mode: 'exact', enabled: 'yes' },
         { id: 'good-regex', pattern: '\\b\\d{3,}\\b', mode: 'regex', enabled: false },
       ],
+      fieldNameExclusions: [
+        null,
+        'raw',
+        { id: 'bad-f1', pattern: 42, mode: 'exact', enabled: true },
+        { id: 'bad-f2', pattern: 'raw', mode: 'fuzzy', enabled: true },
+        { id: '', pattern: 'raw', mode: 'exact', enabled: 'yes', negate: true },
+        { id: 'f-ok', pattern: '^meta_', mode: 'regex', enabled: false },
+      ],
       keyPathFilter: {
         mode: 'invalid-mode',
         rules: [
@@ -306,6 +326,10 @@ test('Malformed JSON, unsupported schema versions, invalid fields, throwing stor
   assert.deepEqual(sanitized.exclusions, [
     { id: 'excl-5', pattern: 'ServerName', mode: 'exact', enabled: true, negate: false },
     { id: 'good-regex', pattern: '\\b\\d{3,}\\b', mode: 'regex', enabled: false, negate: false },
+  ]);
+  assert.deepEqual(sanitized.fieldNameExclusions, [
+    { id: 'fne-5', pattern: 'raw', mode: 'exact', enabled: true },
+    { id: 'f-ok', pattern: '^meta_', mode: 'regex', enabled: false },
   ]);
   assert.deepEqual(sanitized.keyPathFilter, {
     mode: 'exclude',
@@ -445,4 +469,33 @@ test('Session persistence saves and restores .yml and .yaml extensions verbatim 
   assert.ok(restoredYaml);
   assert.equal(restoredYaml.extension, '.yaml');
   assert.equal(restoredYaml.importedFilename, 'config.yaml');
+});
+
+test('Session persistence migrates v5 schema to v6 defaulting fieldNameExclusions to []', () => {
+  const v5Storage = createMemoryStorage({
+    [SESSION_STORAGE_KEY]: JSON.stringify({
+      version: 5,
+      input: '{"raw": "hello"}',
+      output: '{"raw": "ʜᴇʟʟᴏ"}',
+      extension: '.json',
+      exclusions: [{ id: 'e1', pattern: 'hello', mode: 'exact', enabled: true, negate: false }],
+      presets: [
+        {
+          id: 'p1',
+          name: 'Legacy Preset',
+          mode: 'smallCaps',
+          rules: { ...DEFAULT_PROTECTION_RULES },
+          exclusions: [],
+          keyPathFilter: { mode: 'exclude', rules: [] },
+        },
+      ],
+    }),
+  });
+
+  const migrated = loadSessionState(v5Storage);
+  assert.ok(migrated);
+  assert.equal(migrated.version, 6);
+  assert.equal(migrated.version, SESSION_STORAGE_VERSION);
+  assert.deepEqual(migrated.fieldNameExclusions, []);
+  assert.deepEqual(migrated.presets[0].fieldNameExclusions, []);
 });

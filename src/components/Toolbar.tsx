@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import type {
   ConversionPreset,
   ExclusionRule,
+  FieldNameExclusion,
   FileExtension,
   KeyPathFilterConfig,
   KeyPathFilterMode,
@@ -38,6 +39,14 @@ interface ToolbarProps {
   ) => void;
   onRemoveExclusion: (id: string) => void;
   onClearExclusions: () => void;
+  fieldNameExclusions: FieldNameExclusion[];
+  onAddFieldNameExclusion: () => string;
+  onUpdateFieldNameExclusion: (
+    id: string,
+    patch: Partial<Pick<FieldNameExclusion, 'pattern' | 'mode' | 'enabled'>>
+  ) => void;
+  onRemoveFieldNameExclusion: (id: string) => void;
+  onClearFieldNameExclusions: () => void;
   keyPathFilter: KeyPathFilterConfig;
   availableKeyPaths: string[];
   onKeyPathModeChange: (mode: KeyPathFilterMode) => void;
@@ -89,6 +98,11 @@ export function Toolbar({
   onUpdateExclusion,
   onRemoveExclusion,
   onClearExclusions,
+  fieldNameExclusions,
+  onAddFieldNameExclusion,
+  onUpdateFieldNameExclusion,
+  onRemoveFieldNameExclusion,
+  onClearFieldNameExclusions,
   keyPathFilter,
   availableKeyPaths,
   onKeyPathModeChange,
@@ -127,8 +141,8 @@ export function Toolbar({
   }, []);
 
   return (
-    <header className="shrink-0 border-b border-zinc-800 bg-zinc-900 px-2.5 py-2">
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
+    <header className="shrink-0 border-b border-zinc-800 bg-zinc-900 px-2 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-1">
         {/* Left group: brand mark + primary actions + rules + exclusions + paths + presets + extension */}
         <div className="flex flex-wrap items-center gap-1">
           <Tooltip>
@@ -153,7 +167,7 @@ export function Toolbar({
                 onClick={onCopyOutput}
                 disabled={!hasOutput}
                 aria-label="Copy Output"
-                className="px-2"
+                className="px-1.5"
               >
                 <Copy className="h-3.5 w-3.5" />
                 <span>Copy</span>
@@ -170,7 +184,7 @@ export function Toolbar({
                 onClick={onDownload}
                 disabled={!hasOutput}
                 aria-label="Download"
-                className="px-2"
+                className="px-1.5"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Download</span>
@@ -187,7 +201,7 @@ export function Toolbar({
                 onClick={onRequestClear}
                 disabled={!hasInput && !hasOutput}
                 aria-label="Clear"
-                className="px-2 text-zinc-400 hover:text-red-300 hover:bg-red-950/50"
+                className="px-1.5 text-zinc-400 hover:text-red-300 hover:bg-red-950/50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>Clear</span>
@@ -229,6 +243,11 @@ export function Toolbar({
             onUpdateRule={onUpdateKeyPathRule}
             onRemoveRule={onRemoveKeyPathRule}
             onClearRules={onClearKeyPathRules}
+            fieldNameExclusions={fieldNameExclusions}
+            onAddFieldNameExclusion={onAddFieldNameExclusion}
+            onUpdateFieldNameExclusion={onUpdateFieldNameExclusion}
+            onRemoveFieldNameExclusion={onRemoveFieldNameExclusion}
+            onClearFieldNameExclusions={onClearFieldNameExclusions}
           />
 
           <PresetsPopover

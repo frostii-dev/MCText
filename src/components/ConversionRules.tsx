@@ -45,11 +45,11 @@ export function ConversionRules({
       <DropdownMenuTrigger asChild>
         <Button
           variant="secondary"
-          className="gap-1.5 px-2"
+          className="gap-1.5 px-1.5"
           aria-label={`Conversion Rules (${enabledCount} of ${totalCount} active)`}
         >
           <ShieldCheck className="h-3.5 w-3.5 text-lime-400" />
-          <span>Conversion Rules</span>
+          <span>Rules</span>
           <span className="text-[11px] font-normal text-zinc-400 tabular-nums">
             {enabledCount}/{totalCount}
           </span>

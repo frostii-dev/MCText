@@ -3,6 +3,7 @@ import {
   DEFAULT_PROTECTION_RULES,
   type ConversionPreset,
   type ExclusionRule,
+  type FieldNameExclusion,
   type KeyPathFilterConfig,
   type ProtectionRules,
   type TransformMode,
@@ -17,6 +18,7 @@ export const BUILT_IN_PRESETS: ConversionPreset[] = [
     rules: { ...DEFAULT_PROTECTION_RULES },
     exclusions: [],
     keyPathFilter: { mode: 'exclude', rules: [] },
+    fieldNameExclusions: [],
   },
   {
     id: 'builtin-minimessage-strict',
@@ -33,6 +35,7 @@ export const BUILT_IN_PRESETS: ConversionPreset[] = [
     },
     exclusions: [],
     keyPathFilter: { mode: 'exclude', rules: [] },
+    fieldNameExclusions: [],
   },
   {
     id: 'builtin-messages-only',
@@ -48,6 +51,7 @@ export const BUILT_IN_PRESETS: ConversionPreset[] = [
         { id: 'builtin-kp-2', pattern: 'motd**', enabled: true },
       ],
     },
+    fieldNameExclusions: [],
   },
 ];
 
@@ -62,17 +66,30 @@ export function cloneExclusions(exclusions: ExclusionRule[]): ExclusionRule[] {
   return exclusions.map((e) => ({ ...e, negate: Boolean(e.negate) }));
 }
 
+export function cloneFieldNameExclusions(
+  entries: readonly FieldNameExclusion[]
+): FieldNameExclusion[] {
+  return entries.map((e) => ({
+    id: e.id,
+    pattern: e.pattern,
+    mode: e.mode,
+    enabled: e.enabled,
+  }));
+}
+
 export function clonePresetSnapshot(preset: ConversionPreset): {
   mode: TransformMode;
   rules: ProtectionRules;
   exclusions: ExclusionRule[];
   keyPathFilter: KeyPathFilterConfig;
+  fieldNameExclusions: FieldNameExclusion[];
 } {
   return {
     mode: preset.mode,
     rules: { ...preset.rules },
     exclusions: cloneExclusions(preset.exclusions),
     keyPathFilter: cloneKeyPathFilter(preset.keyPathFilter ?? DEFAULT_KEY_PATH_FILTER),
+    fieldNameExclusions: cloneFieldNameExclusions(preset.fieldNameExclusions ?? []),
   };
 }
 
@@ -112,12 +129,30 @@ function stableKeyPathFilterEqual(a: KeyPathFilterConfig, b: KeyPathFilterConfig
   return true;
 }
 
+function stableFieldNameExclusionsEqual(
+  a: readonly FieldNameExclusion[],
+  b: readonly FieldNameExclusion[]
+): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (
+      a[i].pattern !== b[i].pattern ||
+      a[i].mode !== b[i].mode ||
+      a[i].enabled !== b[i].enabled
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function doesStateMatchPreset(
   state: {
     mode: TransformMode;
     rules: ProtectionRules;
     exclusions: ExclusionRule[];
     keyPathFilter: KeyPathFilterConfig;
+    fieldNameExclusions: FieldNameExclusion[];
   },
   preset: ConversionPreset
 ): boolean {
@@ -125,6 +160,10 @@ export function doesStateMatchPreset(
     state.mode === preset.mode &&
     stableRulesEqual(state.rules, preset.rules) &&
     stableExclusionsEqual(state.exclusions, preset.exclusions) &&
-    stableKeyPathFilterEqual(state.keyPathFilter, preset.keyPathFilter)
+    stableKeyPathFilterEqual(state.keyPathFilter, preset.keyPathFilter) &&
+    stableFieldNameExclusionsEqual(
+      state.fieldNameExclusions,
+      preset.fieldNameExclusions ?? []
+    )
   );
 }

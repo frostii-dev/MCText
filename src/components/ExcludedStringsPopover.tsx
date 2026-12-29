@@ -70,7 +70,7 @@ export function ExcludedStringsPopover({
         <Button
           type="button"
           variant="secondary"
-          className="gap-1.5 px-2"
+          className="gap-1.5 px-1.5"
           aria-label={`Excluded Strings (${activeValidCount} active)`}
         >
           <Ban className="h-3.5 w-3.5 text-lime-400" />

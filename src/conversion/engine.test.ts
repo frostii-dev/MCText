@@ -426,3 +426,80 @@ test('Test 10 — Transform modes work consistently across string values', () =>
     '&aHello <player> World'
   );
 });
+
+test('Test 11 — Field-name exclusions work across JSON/YAML/Properties, ignore .txt, and override key-path include mode', () => {
+  const fieldExclusions = [
+    { id: 'fn-1', pattern: 'raw', mode: 'exact' as const, enabled: true },
+    { id: 'fn-2', pattern: '^meta_', mode: 'regex' as const, enabled: true },
+  ];
+
+  // Key-path `include` mode targets `messages.**`, which includes `messages.raw` and `messages.meta_note`.
+  // Field-name exclusions MUST still win and skip those entire subtrees.
+  const keyPathFilter = {
+    mode: 'include' as const,
+    rules: [{ id: 'kp-1', pattern: 'messages.**', enabled: true }],
+  };
+
+  const json = `{
+  "outside": "stay lower",
+  "messages": {
+    "title": "convert me",
+    "raw": { "nested": "keep raw" },
+    "meta_note": "keep meta"
+  }
+}`;
+  const jsonRes = convertConfig(
+    json,
+    '.json',
+    { rules: allOn, mode: 'uppercase', keyPathFilter },
+    fieldExclusions
+  );
+  assert.equal(jsonRes.ok, true);
+  const parsedJson = JSON.parse(jsonRes.output);
+  assert.equal(parsedJson.outside, 'stay lower');
+  assert.equal(parsedJson.messages.title, 'CONVERT ME');
+  assert.deepEqual(parsedJson.messages.raw, { nested: 'keep raw' });
+  assert.equal(parsedJson.messages.meta_note, 'keep meta');
+
+  const yaml = `outside: "stay lower"
+messages:
+  title: "convert me"
+  raw:
+    nested: "keep raw"
+  meta_note: "keep meta"
+`;
+  const yamlRes = convertConfig(
+    yaml,
+    '.yml',
+    { rules: allOn, mode: 'uppercase', keyPathFilter },
+    fieldExclusions
+  );
+  assert.equal(yamlRes.ok, true);
+  assert.match(yamlRes.output, /outside: "stay lower"/);
+  assert.match(yamlRes.output, /title: "CONVERT ME"/);
+  assert.match(yamlRes.output, /nested: "keep raw"/);
+  assert.match(yamlRes.output, /meta_note: "keep meta"/);
+
+  const props = `raw=keep single\nmeta_note=first \\\n  second\ntitle=convert me\n`;
+  const propsRes = convertConfig(
+    props,
+    '.properties',
+    { rules: allOn, mode: 'uppercase' },
+    fieldExclusions
+  );
+  assert.equal(propsRes.ok, true);
+  assert.equal(
+    propsRes.output,
+    `raw=keep single\nmeta_note=first \\\n  second\ntitle=CONVERT ME\n`
+  );
+
+  const txt = `raw=should convert`;
+  const txtRes = convertConfig(
+    txt,
+    '.txt',
+    { rules: allOn, mode: 'uppercase' },
+    fieldExclusions
+  );
+  assert.equal(txtRes.ok, true);
+  assert.equal(txtRes.output, `RAW=SHOULD CONVERT`);
+});

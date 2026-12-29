@@ -46,6 +46,11 @@ export default function App() {
     removeExclusion,
     clearExclusions,
     quickExcludeText,
+    fieldNameExclusions,
+    addFieldNameExclusion,
+    updateFieldNameExclusion,
+    removeFieldNameExclusion,
+    clearFieldNameExclusions,
     keyPathFilter,
     setKeyPathFilterMode,
     addKeyPathRule,
@@ -317,6 +322,11 @@ export default function App() {
           onUpdateExclusion={updateExclusion}
           onRemoveExclusion={removeExclusion}
           onClearExclusions={clearExclusions}
+          fieldNameExclusions={fieldNameExclusions}
+          onAddFieldNameExclusion={addFieldNameExclusion}
+          onUpdateFieldNameExclusion={updateFieldNameExclusion}
+          onRemoveFieldNameExclusion={removeFieldNameExclusion}
+          onClearFieldNameExclusions={clearFieldNameExclusions}
           keyPathFilter={keyPathFilter}
           availableKeyPaths={availableKeyPaths}
           onKeyPathModeChange={setKeyPathFilterMode}

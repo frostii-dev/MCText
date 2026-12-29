@@ -1,6 +1,15 @@
+import {
+  compileFieldNameMatchers,
+  doesKeyMatchFieldNameExclusion,
+} from './fieldNameExclusions';
 import { shouldConvertKeyPath } from './keyPaths';
 import { convertProtectedText } from './protection';
-import { EMPTY_STATS, type ConversionOptions, type ConversionResult } from './types';
+import {
+  EMPTY_STATS,
+  type ConversionOptions,
+  type ConversionResult,
+  type FieldNameExclusion,
+} from './types';
 
 const NON_STRING_LITERAL_REGEX =
   /^(?:true|false|null|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?|0[xX][0-9a-fA-F]+)$/i;
@@ -184,7 +193,11 @@ function getPropertiesPathSegments(rawKey: string): string[] {
   return [clean];
 }
 
-export function convertProperties(input: string, options: ConversionOptions): ConversionResult {
+export function convertProperties(
+  input: string,
+  options: ConversionOptions,
+  fieldNameExclusions?: readonly FieldNameExclusion[]
+): ConversionResult {
   if (input.length === 0) {
     return {
       ok: true,
@@ -194,6 +207,7 @@ export function convertProperties(input: string, options: ConversionOptions): Co
     };
   }
 
+  const fieldNameMatchers = compileFieldNameMatchers(fieldNameExclusions);
   const lines = splitLinesWithEndings(input);
   let output = '';
   let stringsScanned = 0;
@@ -277,6 +291,19 @@ export function convertProperties(input: string, options: ConversionOptions): Co
         body,
       });
       lastLine = nextLine.text;
+    }
+
+    // Precedence: field-name exclusions are an absolute exclusion layer and emit the
+    // entire logical property (including continuation lines) verbatim, regardless of
+    // key-path `include` vs `exclude` mode.
+    const fieldKey = unescapePropertiesKey(current.text.slice(0, sep.keyEnd));
+    if (fieldKey.length > 0 && doesKeyMatchFieldNameExclusion(fieldKey, fieldNameMatchers)) {
+      output += prefix;
+      for (let k = 0; k < rawValueLines.length; k++) {
+        output += rawValueLines[k].text + rawValueLines[k].ending;
+      }
+      i++;
+      continue;
     }
 
     // For single-line properties, skip pure booleans, numbers, or null.

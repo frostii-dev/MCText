@@ -1,22 +1,45 @@
 import { isMap, isPair, isScalar, isSeq, parseDocument } from 'yaml';
+import {
+  compileFieldNameMatchers,
+  doesKeyMatchFieldNameExclusion,
+  type FieldNameMatcher,
+} from './fieldNameExclusions';
 import { shouldConvertKeyPath, type PathSegment } from './keyPaths';
 import { convertProtectedText } from './protection';
-import { EMPTY_STATS, type ConversionOptions, type ConversionResult } from './types';
+import {
+  EMPTY_STATS,
+  type ConversionOptions,
+  type ConversionResult,
+  type FieldNameExclusion,
+} from './types';
 
 function walkYamlNode(
   node: unknown,
   pathSegments: PathSegment[],
+  fieldNameMatchers: readonly FieldNameMatcher[],
   onStringScalar: (node: { value: unknown }, path: PathSegment[]) => void
 ): void {
   if (isMap(node)) {
     for (const item of node.items) {
       if (isPair(item)) {
+        // Only scalar string keys match field-name exclusions; non-string keys
+        // (numeric, boolean, null) never match.
+        const rawStringKey =
+          isScalar(item.key) && typeof item.key.value === 'string' ? item.key.value : null;
+        // Precedence: field-name exclusions are an absolute exclusion layer and skip the
+        // entire value subtree regardless of key-path `include` vs `exclude` mode.
+        if (
+          rawStringKey !== null &&
+          doesKeyMatchFieldNameExclusion(rawStringKey, fieldNameMatchers)
+        ) {
+          continue;
+        }
         const keyName =
           isScalar(item.key) && item.key.value !== null && item.key.value !== undefined
             ? String(item.key.value)
             : null;
         const nextPath = keyName !== null ? [...pathSegments, keyName] : pathSegments;
-        walkYamlNode(item.value, nextPath, onStringScalar);
+        walkYamlNode(item.value, nextPath, fieldNameMatchers, onStringScalar);
       }
     }
     return;
@@ -24,7 +47,7 @@ function walkYamlNode(
 
   if (isSeq(node)) {
     for (let i = 0; i < node.items.length; i++) {
-      walkYamlNode(node.items[i], [...pathSegments, i], onStringScalar);
+      walkYamlNode(node.items[i], [...pathSegments, i], fieldNameMatchers, onStringScalar);
     }
     return;
   }
@@ -34,7 +57,11 @@ function walkYamlNode(
   }
 }
 
-export function convertYaml(input: string, options: ConversionOptions): ConversionResult {
+export function convertYaml(
+  input: string,
+  options: ConversionOptions,
+  fieldNameExclusions?: readonly FieldNameExclusion[]
+): ConversionResult {
   if (input.trim().length === 0) {
     return {
       ok: true,
@@ -76,8 +103,10 @@ export function convertYaml(input: string, options: ConversionOptions): Conversi
   let protectedTokens = 0;
   let stringsSkippedByPath = 0;
 
+  const fieldNameMatchers = compileFieldNameMatchers(fieldNameExclusions);
+
   if (doc.contents) {
-    walkYamlNode(doc.contents, [], (node, pathSegments) => {
+    walkYamlNode(doc.contents, [], fieldNameMatchers, (node, pathSegments) => {
       const original = node.value as string;
       stringsScanned++;
 

@@ -127,6 +127,13 @@ export interface ExclusionRule {
   negate?: boolean;
 }
 
+export interface FieldNameExclusion {
+  id: string;
+  pattern: string;
+  mode: ExclusionMatchMode;
+  enabled: boolean;
+}
+
 export type KeyPathFilterMode = 'exclude' | 'include';
 
 export interface KeyPathRule {
@@ -153,6 +160,7 @@ export interface ConversionPreset {
   rules: ProtectionRules;
   exclusions: ExclusionRule[];
   keyPathFilter: KeyPathFilterConfig;
+  fieldNameExclusions: FieldNameExclusion[];
 }
 
 export interface ConversionOptions {

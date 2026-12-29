@@ -62,6 +62,7 @@ In the File Extension dropdown (`FILE_EXTENSION_SELECTOR_OPTIONS`), `.yaml` and 
     │   ├── plaintext.ts              # Full-document plaintext (.txt) conversion via shared pipeline
     │   ├── protection.ts             # Built-in syntax + exclusion span tokenization & restoration
     │   ├── exclusions.ts             # Exact & regex exclusion matching + ReDoS safety validation
+    │   ├── fieldNameExclusions.ts    # Exact & non-global regex immediate key-name exclusion matchers
     │   ├── keyPaths.ts               # Key-path glob matching (`*`, `**`, `[0]`, `[*]`) & discovery
     │   ├── transforms.ts             # Small Caps, Uppercase, Lowercase, Title Case transforms
     │   ├── diff.ts                   # UTF-16 span & line-aligned diff computation for output highlights
@@ -69,6 +70,7 @@ In the File Extension dropdown (`FILE_EXTENSION_SELECTOR_OPTIONS`), `.yaml` and 
     │   ├── diff.test.ts              # Diff span accuracy & UTF-16 column unit tests
     │   ├── engine.test.ts            # Core conversion, protection, and format regression tests
     │   ├── exclusions.test.ts        # Exact/regex exclusion & ReDoS validation tests
+    │   ├── fieldNameExclusions.test.ts # Field-name exclusion, no-g-flag, subtree & precedence tests
     │   ├── keyPaths.test.ts          # Key-path filtering & AST path discovery tests
     │   ├── plaintext.test.ts         # Plaintext (.txt) conversion, exclusions, and file I/O tests
     │   └── minecraftPreview.test.ts  # Chat, Item Lore, MOTD & line-mapping tests
@@ -84,7 +86,7 @@ In the File Extension dropdown (`FILE_EXTENSION_SELECTOR_OPTIONS`), `.yaml` and 
         ├── Toolbar.tsx               # Single-row desktop toolbar housing actions, rules, presets, format
         ├── ConversionRules.tsx       # Transform mode switcher & 6 protection rule toggles
         ├── ExcludedStringsPopover.tsx# Exact & regex string exclusion manager
-        ├── KeyPathsPopover.tsx       # Include/Exclude key-path rules + quick-pick path chips
+        ├── KeyPathsPopover.tsx       # Include/Exclude key-path rules, quick-pick chips & Field Names exclusions
         ├── MCTextLogo.tsx            # Inline SVG brand mark matching `public/icon.svg`
         ├── PresetsPopover.tsx        # Built-in & custom preset switcher and snapshot saver
         ├── FileExtensionSelector.tsx # `JSON (.json)` / `YAML (.yaml, .yml)` / `Properties (.properties)` / `Plain Text (.txt)` selector
@@ -96,7 +98,7 @@ In the File Extension dropdown (`FILE_EXTENSION_SELECTOR_OPTIONS`), `.yaml` and 
 
 ### Main Components & Data Flow
 
-- **`useConversion` (`src/hooks/useConversion.ts`)**: Holds `input`, `output`, `extension`, `rules`, `mode`, `exclusions`, `keyPathFilter`, `customPresets`, `activePresetId`, `previewOpen`, `syncScroll`, `diffHighlights`, `autoConvert`, `wrapText`, `fontSize`, `error`, `stats`, and `isDirty`, plus `quickExcludeText` for single-click/shortcut selection exclusion.
+- **`useConversion` (`src/hooks/useConversion.ts`)**: Holds `input`, `output`, `extension`, `rules`, `mode`, `exclusions`, `fieldNameExclusions`, `keyPathFilter`, `customPresets`, `activePresetId`, `previewOpen`, `syncScroll`, `diffHighlights`, `autoConvert`, `wrapText`, `fontSize`, `error`, `stats`, and `isDirty`, plus `quickExcludeText` for single-click/shortcut selection exclusion.
   - Runs `convertByFormat` synchronously on initial state restore when `autoConvert` is enabled, and debounces re-conversion (`220ms`) on subsequent edits when `autoConvert` is `true`.
   - Derives `availableKeyPaths` from `(input, format)` via `extractConfigKeyPaths`.
   - Computes `allPresets` (`BUILT_IN_PRESETS` + persisted `customPresets`) and `isPresetModified` via `doesStateMatchPreset`.
@@ -154,6 +156,15 @@ Implemented in `src/conversion/exclusions.ts` and `src/components/ExcludedString
 - **Invalid Pattern Handling**: Invalid or unsafe regex entries display an inline `role="alert"` error message on the exclusion row, are skipped during conversion, and **never** fall back to literal exact-text matching or full-string inversion.
 - **Persistence**: Exclusion rules (`id`, `pattern`, `mode`, `enabled`, `negate`) are persisted and sanitized in `sessionStorage` (`negate` defaults to `false` for older sessions).
 
+### Field-Name Exclusions
+
+Implemented in `src/conversion/fieldNameExclusions.ts` and as the separated **Field Names** section inside `src/components/KeyPathsPopover.tsx` (folded into Key Paths to keep the `1440px` toolbar strictly single-row):
+
+- **Immediate Key Matching**: Matches the immediate enclosing key segment (not the full dot path) at any nesting depth in JSON, YAML, and `.properties` (including backslash continuation lines). `.txt` is a no-op.
+- **Exact & Non-Global Regex Modes**: Supports case-sensitive `exact` and JavaScript `regex` per entry (no `negate` toggle). Regexes are intentionally compiled **without** the `g` flag (only `''` or `'u'` when Unicode escapes or astral characters are present) so repeated `regex.test(key)` calls never suffer stateful `lastIndex` flipping.
+- **Absolute Precedence & Subtree Skip**: Matching a field-name exclusion skips the key's entire value subtree (scalars, objects/maps, arrays/sequences) without recursing, overriding Key-Path `include` mode. Non-string keys (numeric/boolean YAML scalars) never match.
+- **Validation & Safety**: Reuses empty-pattern, 500-character length, and ReDoS nested-quantifier checks from `exclusions.ts`. Invalid or unsafe regexes render an inline `role="alert"` error, are skipped during conversion, and never fall back to exact matching.
+
 ---
 
 ## 5. UI and Editor Guidelines
@@ -177,7 +188,7 @@ Implemented in `src/conversion/exclusions.ts` and `src/components/ExcludedString
 - **Dialogs, Popovers & Reduced Motion**:
   - `DialogContent` (`src/components/ui/dialog.tsx`) centers modals with a `fixed inset-0 flex items-center justify-center` container rather than `translate(-50%, -50%)` so `.mctext-dialog` `scale()` animations never cause off-center jump glitches.
   - All toolbar menus (`ConversionRules` with `modal={false}`, `ExcludedStringsPopover`, `KeyPathsPopover`, `PresetsPopover`, `FileExtensionSelector`, and `EditorControls` font size) share centralized `activeMenu` state in `Toolbar.tsx`, and `.mctext-popover[data-state="closed"]` disables pointer events with `forwards` fill so menus never overlap or steal clicks while closing.
-  - Popovers containing an inner Radix `Select` (`ExcludedStringsPopover`) guard `onPointerDownOutside` and `onFocusOutside` strictly against `[data-mctext-exclusion-select="true"]` (not generic Radix popper wrappers) and track `openRowSelectId` so inner selects never dismiss their parent popover while still allowing other toolbar menus to switch cleanly.
+  - Popovers containing an inner Radix `Select` (`ExcludedStringsPopover` and `KeyPathsPopover`) guard `onPointerDownOutside` and `onFocusOutside` strictly against their own custom `data-mctext-*-select="true"` attribute (not generic Radix popper wrappers) and track `openRowSelectId` so inner selects never dismiss their parent popover while still allowing other toolbar menus to switch cleanly.
   - `src/index.css` honors `@media (prefers-reduced-motion: reduce)`.
 
 ---
@@ -186,13 +197,13 @@ Implemented in `src/conversion/exclusions.ts` and `src/components/ExcludedString
 
 Implemented centrally in `src/lib/sessionStorage.ts` and orchestrated in `src/hooks/useConversion.ts`:
 
-- **Storage Mechanism**: Strictly `window.sessionStorage` under key `mctext.session.v1` (`SESSION_STORAGE_VERSION = 5`), with automatic read migration from legacy key `mctext-session-v1`. Do **not** switch to `localStorage`.
-- **Persisted State**: `input`, `output`, `extension`, `importedFilename`, `autoConvert`, `wrapText`, `fontSize`, `syncScroll`, `diffHighlights`, `previewOpen`, `previewMode`, `isDirty`, `stats`, `rules`, `mode`, `exclusions` (`id`, `pattern`, `mode`, `enabled`, `negate`), `keyPathFilter`, `presets` (custom presets), and `activePresetId`. Transient UI state (open popovers/dialogs, tooltips, toasts) is never persisted.
+- **Storage Mechanism**: Strictly `window.sessionStorage` under key `mctext.session.v1` (`SESSION_STORAGE_VERSION = 6`), with automatic read migration from legacy key `mctext-session-v1`. Do **not** switch to `localStorage`.
+- **Persisted State**: `input`, `output`, `extension`, `importedFilename`, `autoConvert`, `wrapText`, `fontSize`, `syncScroll`, `diffHighlights`, `previewOpen`, `previewMode`, `isDirty`, `stats`, `rules`, `mode`, `exclusions` (`id`, `pattern`, `mode`, `enabled`, `negate`), `fieldNameExclusions` (`id`, `pattern`, `mode`, `enabled`), `keyPathFilter`, `presets` (custom presets), and `activePresetId`. Transient UI state (open popovers/dialogs, tooltips, toasts) is never persisted.
 - **SFTP / Credential Safety**: `buildPersistedPayload` uses an explicit field allowlist so sensitive credentials (`sshPassword`, `privateKey`, `token`, secrets) can never be written to browser storage even if SFTP navigation state is introduced later.
-- **Write Timing & Deduplication**: Debounced (`250ms`) on state changes, flushed immediately on `clearAll()` (clearing only `input`, `output`, `importedFilename`, `isDirty`, and `stats` while preserving all preferences, rules, and exclusions), and flushed synchronously on `beforeunload` / `pagehide`. Consecutive identical payloads skip redundant `setItem` writes (`WeakMap`-backed cache).
+- **Write Timing & Deduplication**: Debounced (`250ms`) on state changes, flushed immediately on `clearAll()` (clearing only `input`, `output`, `importedFilename`, `isDirty`, and `stats` while preserving all preferences, rules, exclusions, and field-name exclusions), and flushed synchronously on `beforeunload` / `pagehide`. Consecutive identical payloads skip redundant `setItem` writes (`WeakMap`-backed cache).
 - **Initialization Sequence & Loop Prevention**:
   1. `buildInitialState` calls `loadSessionState()` once before hooks mount.
-  2. `loadSessionState` validates JSON, migrates versions `1..4` forward to `5` (defaulting missing `negate` fields on exclusions to `false`), sanitizes every field (missing fields fall back to defaults; incompatible versions `< 1` or `> 5` and malformed JSON return `null`), and catches storage exceptions (`QuotaExceededError` / `SecurityError`).
+  2. `loadSessionState` validates JSON, migrates versions `1..5` forward to `6` (defaulting missing `negate` fields on exclusions to `false` and missing `fieldNameExclusions` to `[]`), sanitizes every field (missing fields fall back to defaults; incompatible versions `< 1` or `> 6` and malformed JSON return `null`), and catches storage exceptions (`QuotaExceededError` / `SecurityError`).
   3. Restored `output` is preserved verbatim without running an unnecessary initial conversion (only computing missing `stats`/`error` if migrating from an older schema without `stats`).
   4. `lastAutoConvertDepsRef` snapshots restored dependencies so initial mounts and React StrictMode double-mounts never trigger spurious conversion loops.
 
@@ -227,6 +238,7 @@ npx --yes tsx --test \
   src/conversion/diff.test.ts \
   src/conversion/engine.test.ts \
   src/conversion/exclusions.test.ts \
+  src/conversion/fieldNameExclusions.test.ts \
   src/conversion/keyPaths.test.ts \
   src/conversion/plaintext.test.ts \
   src/conversion/minecraftPreview.test.ts \
@@ -241,12 +253,13 @@ npm run build
 
 ### Critical Regression Suites
 
-Before finalizing any change, all seven test files must pass completely:
+Before finalizing any change, all eight test files must pass completely:
 
 - `src/conversion/diff.test.ts`: Verifies UTF-16 inline diff column ranges, protection-preserving gap coalescing, and unequal line alignment.
-- `src/conversion/engine.test.ts`: Verifies JSON/YAML/Properties non-destructive conversion, `.yaml`/`.yml`/`.txt` support (including unified `YAML (.yaml, .yml)` selector option, MIME-type independence, shared YAML engine, exclusions/negation, original-extension export preservation, `.yaml` default export) and `.ini` rejection, color codes, placeholders, hex codes, individual protection rule toggles, malformed input error reporting, collision-safe sentinel tokens, and all 4 transform modes.
+- `src/conversion/engine.test.ts`: Verifies JSON/YAML/Properties non-destructive conversion, `.yaml`/`.yml`/`.txt` support (including unified `YAML (.yaml, .yml)` selector option, MIME-type independence, shared YAML engine, exclusions/negation, original-extension export preservation, `.yaml` default export) and `.ini` rejection, field-name exclusion integration and precedence over key-path `include` mode, color codes, placeholders, hex codes, individual protection rule toggles, malformed input error reporting, collision-safe sentinel tokens, and all 4 transform modes.
 - `src/conversion/exclusions.test.ts`: Verifies exact and regex exclusions, ReDoS protection, invalid regex isolation (never falls back to literal matching), and multi-format integration.
+- `src/conversion/fieldNameExclusions.test.ts`: Verifies exact and non-global regex field-name exclusions, no-`g`-flag statefulness regression, Unicode `u` flag handling, ReDoS/invalid regex isolation, non-string YAML key skipping, subtree skips, Properties continuations, and `.txt` no-op.
 - `src/conversion/keyPaths.test.ts`: Verifies `*`, `**`, `[0]`, `[*]` path matching, `exclude` vs `include` filtering across structured formats, and AST path extraction.
 - `src/conversion/plaintext.test.ts`: Verifies multi-line plaintext conversion, whitespace/line-break preservation, built-in protection rules, literal/regex/overlapping/disabled/invalid exclusions, empty input handling, `.txt` import/export, and Monaco `plaintext` language mapping.
 - `src/conversion/minecraftPreview.test.ts`: Verifies legacy `&`/`§`, `&#RRGGBB`/`§x...`, MiniMessage tags, gradient/rainbow interpolation, placeholder token parsing, accurate 1-based `line` numbers, and Item Lore / Server MOTD extraction across JSON/YAML/Properties/Plaintext.
-- `src/lib/sessionStorage.test.ts`: Verifies `mctext.session.v1` `v5` save/restore (including `.yml` and `.txt`), cleared-state preservation of preferences, `v1`–`v4` + legacy key migration, missing-field defaults, write deduplication, secret/credential allowlist stripping, malformed input recovery, and storage exception safety.
+- `src/lib/sessionStorage.test.ts`: Verifies `mctext.session.v1` `v6` save/restore (including `fieldNameExclusions`, `.yml`, and `.txt`), cleared-state preservation of preferences, `v1`–`v5` + legacy key migration, missing-field defaults, write deduplication, secret/credential allowlist stripping, malformed input recovery, and storage exception safety.

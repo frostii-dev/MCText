@@ -11,6 +11,7 @@ import {
   type ConversionPreset,
   type ConversionStats,
   type ExclusionRule,
+  type FieldNameExclusion,
   type FileExtension,
   type KeyPathFilterConfig,
   type KeyPathFilterMode,
@@ -41,6 +42,7 @@ interface InitialEditorState {
   rules: ProtectionRules;
   mode: TransformMode;
   exclusions: ExclusionRule[];
+  fieldNameExclusions: FieldNameExclusion[];
   keyPathFilter: KeyPathFilterConfig;
   customPresets: ConversionPreset[];
   activePresetId: string | null;
@@ -73,12 +75,17 @@ function buildInitialState(): InitialEditorState {
     // Only compute conversion during restore if stats were missing (e.g. legacy v1-v3 migration)
     // or if output is missing for non-empty input under Auto Convert. Never overwrite restored output.
     if (saved.input.length > 0 && saved.autoConvert && (saved.stats === null || saved.output.length === 0)) {
-      const result = convertByFormat(saved.input, savedFormat, {
-        rules: saved.rules,
-        mode: saved.mode,
-        exclusions: saved.exclusions,
-        keyPathFilter: saved.keyPathFilter,
-      });
+      const result = convertByFormat(
+        saved.input,
+        savedFormat,
+        {
+          rules: saved.rules,
+          mode: saved.mode,
+          exclusions: saved.exclusions,
+          keyPathFilter: saved.keyPathFilter,
+        },
+        saved.fieldNameExclusions
+      );
       restoredError = result.ok ? null : result.error;
       restoredStats = result.ok ? result.stats : { ...EMPTY_STATS };
       if (saved.output.length === 0 && result.ok) {
@@ -94,6 +101,7 @@ function buildInitialState(): InitialEditorState {
       rules: saved.rules,
       mode: saved.mode,
       exclusions: saved.exclusions,
+      fieldNameExclusions: saved.fieldNameExclusions,
       keyPathFilter: saved.keyPathFilter,
       customPresets: saved.presets,
       activePresetId: saved.activePresetId,
@@ -114,14 +122,20 @@ function buildInitialState(): InitialEditorState {
   const defaultRules: ProtectionRules = { ...DEFAULT_PROTECTION_RULES };
   const defaultMode: TransformMode = 'smallCaps';
   const defaultExclusions: ExclusionRule[] = [];
+  const defaultFieldNameExclusions: FieldNameExclusion[] = [];
   const defaultKeyPathFilter: KeyPathFilterConfig = cloneKeyPathFilter(DEFAULT_KEY_PATH_FILTER);
   const defaultInput = getSampleConfig(defaultFormat);
-  const initialResult = convertByFormat(defaultInput, defaultFormat, {
-    rules: defaultRules,
-    mode: defaultMode,
-    exclusions: defaultExclusions,
-    keyPathFilter: defaultKeyPathFilter,
-  });
+  const initialResult = convertByFormat(
+    defaultInput,
+    defaultFormat,
+    {
+      rules: defaultRules,
+      mode: defaultMode,
+      exclusions: defaultExclusions,
+      keyPathFilter: defaultKeyPathFilter,
+    },
+    defaultFieldNameExclusions
+  );
 
   return {
     extension: defaultExt,
@@ -131,6 +145,7 @@ function buildInitialState(): InitialEditorState {
     rules: defaultRules,
     mode: defaultMode,
     exclusions: defaultExclusions,
+    fieldNameExclusions: defaultFieldNameExclusions,
     keyPathFilter: defaultKeyPathFilter,
     customPresets: [],
     activePresetId: 'builtin-default-safe',
@@ -164,6 +179,9 @@ export function useConversion() {
   const [rules, setRules] = useState<ProtectionRules>(initial.rules);
   const [mode, setMode] = useState<TransformMode>(initial.mode);
   const [exclusions, setExclusions] = useState<ExclusionRule[]>(initial.exclusions);
+  const [fieldNameExclusions, setFieldNameExclusions] = useState<FieldNameExclusion[]>(
+    initial.fieldNameExclusions
+  );
   const [keyPathFilter, setKeyPathFilter] = useState<KeyPathFilterConfig>(initial.keyPathFilter);
   const [customPresets, setCustomPresets] = useState<ConversionPreset[]>(initial.customPresets);
   const [activePresetId, setActivePresetId] = useState<string | null>(initial.activePresetId);
@@ -183,6 +201,7 @@ export function useConversion() {
     rules: initial.rules,
     mode: initial.mode,
     exclusions: initial.exclusions,
+    fieldNameExclusions: initial.fieldNameExclusions,
     keyPathFilter: initial.keyPathFilter,
     autoConvert: initial.autoConvert,
   });
@@ -199,6 +218,7 @@ export function useConversion() {
     rules: initial.rules,
     mode: initial.mode,
     exclusions: initial.exclusions,
+    fieldNameExclusions: initial.fieldNameExclusions,
     keyPathFilter: initial.keyPathFilter,
     presets: initial.customPresets,
     activePresetId: initial.activePresetId,
@@ -222,6 +242,7 @@ export function useConversion() {
       rules,
       mode,
       exclusions,
+      fieldNameExclusions,
       keyPathFilter,
       presets: customPresets,
       activePresetId,
@@ -243,6 +264,7 @@ export function useConversion() {
     rules,
     mode,
     exclusions,
+    fieldNameExclusions,
     keyPathFilter,
     customPresets,
     activePresetId,
@@ -267,6 +289,7 @@ export function useConversion() {
         rules,
         mode,
         exclusions,
+        fieldNameExclusions,
         keyPathFilter,
         presets: customPresets,
         activePresetId,
@@ -291,6 +314,7 @@ export function useConversion() {
     rules,
     mode,
     exclusions,
+    fieldNameExclusions,
     keyPathFilter,
     customPresets,
     activePresetId,
@@ -320,14 +344,20 @@ export function useConversion() {
       activeRules: ProtectionRules,
       activeMode: TransformMode,
       activeExclusions: ExclusionRule[],
-      activeKeyPathFilter: KeyPathFilterConfig
+      activeKeyPathFilter: KeyPathFilterConfig,
+      activeFieldNameExclusions: FieldNameExclusion[]
     ) => {
-      const result = convertByFormat(source, targetFormat, {
-        rules: activeRules,
-        mode: activeMode,
-        exclusions: activeExclusions,
-        keyPathFilter: activeKeyPathFilter,
-      });
+      const result = convertByFormat(
+        source,
+        targetFormat,
+        {
+          rules: activeRules,
+          mode: activeMode,
+          exclusions: activeExclusions,
+          keyPathFilter: activeKeyPathFilter,
+        },
+        activeFieldNameExclusions
+      );
 
       if (result.ok) {
         setOutput(result.output);
@@ -345,10 +375,19 @@ export function useConversion() {
   );
 
   const runConversion = useCallback(() => {
-    return executeConversion(input, format, rules, mode, exclusions, keyPathFilter);
-  }, [executeConversion, input, format, rules, mode, exclusions, keyPathFilter]);
+    return executeConversion(
+      input,
+      format,
+      rules,
+      mode,
+      exclusions,
+      keyPathFilter,
+      fieldNameExclusions
+    );
+  }, [executeConversion, input, format, rules, mode, exclusions, keyPathFilter, fieldNameExclusions]);
 
-  // Debounced auto-convert whenever input, canonical format, rules, mode, exclusions, or key paths change.
+  // Debounced auto-convert whenever input, canonical format, rules, mode, exclusions,
+  // field-name exclusions, or key paths change.
   // Dependency snapshot comparison prevents initial mount / StrictMode double-mount conversion loops.
   useEffect(() => {
     const prev = lastAutoConvertDepsRef.current;
@@ -358,6 +397,7 @@ export function useConversion() {
       prev.rules === rules &&
       prev.mode === mode &&
       prev.exclusions === exclusions &&
+      prev.fieldNameExclusions === fieldNameExclusions &&
       prev.keyPathFilter === keyPathFilter &&
       prev.autoConvert === autoConvert
     ) {
@@ -370,6 +410,7 @@ export function useConversion() {
       rules,
       mode,
       exclusions,
+      fieldNameExclusions,
       keyPathFilter,
       autoConvert,
     };
@@ -380,11 +421,29 @@ export function useConversion() {
     }
 
     const timer = window.setTimeout(() => {
-      executeConversion(input, format, rules, mode, exclusions, keyPathFilter);
+      executeConversion(
+        input,
+        format,
+        rules,
+        mode,
+        exclusions,
+        keyPathFilter,
+        fieldNameExclusions
+      );
     }, 220);
 
     return () => window.clearTimeout(timer);
-  }, [input, format, rules, mode, exclusions, keyPathFilter, autoConvert, executeConversion]);
+  }, [
+    input,
+    format,
+    rules,
+    mode,
+    exclusions,
+    fieldNameExclusions,
+    keyPathFilter,
+    autoConvert,
+    executeConversion,
+  ]);
 
   const availableKeyPaths = useMemo(
     () => extractConfigKeyPaths(input, format),
@@ -403,8 +462,11 @@ export function useConversion() {
 
   const isPresetModified = useMemo(() => {
     if (!activePreset) return false;
-    return !doesStateMatchPreset({ mode, rules, exclusions, keyPathFilter }, activePreset);
-  }, [activePreset, mode, rules, exclusions, keyPathFilter]);
+    return !doesStateMatchPreset(
+      { mode, rules, exclusions, keyPathFilter, fieldNameExclusions },
+      activePreset
+    );
+  }, [activePreset, mode, rules, exclusions, keyPathFilter, fieldNameExclusions]);
 
   const toggleRule = useCallback((key: ProtectionRuleKey) => {
     setRules((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -458,6 +520,40 @@ export function useConversion() {
 
   const clearExclusions = useCallback(() => {
     setExclusions([]);
+  }, []);
+
+  const addFieldNameExclusion = useCallback((): string => {
+    const id = createEntityId('fne');
+    setFieldNameExclusions((prev) => [
+      ...prev,
+      {
+        id,
+        pattern: '',
+        mode: 'exact',
+        enabled: true,
+      },
+    ]);
+    return id;
+  }, []);
+
+  const updateFieldNameExclusion = useCallback(
+    (
+      id: string,
+      patch: Partial<Pick<FieldNameExclusion, 'pattern' | 'mode' | 'enabled'>>
+    ) => {
+      setFieldNameExclusions((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
+      );
+    },
+    []
+  );
+
+  const removeFieldNameExclusion = useCallback((id: string) => {
+    setFieldNameExclusions((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const clearFieldNameExclusions = useCallback(() => {
+    setFieldNameExclusions([]);
   }, []);
 
   const quickExcludeText = useCallback(
@@ -548,6 +644,7 @@ export function useConversion() {
       setMode(snapshot.mode);
       setRules(snapshot.rules);
       setExclusions(snapshot.exclusions);
+      setFieldNameExclusions(snapshot.fieldNameExclusions);
       setKeyPathFilter(snapshot.keyPathFilter);
       setActivePresetId(target.id);
       return target;
@@ -567,6 +664,7 @@ export function useConversion() {
         rules,
         exclusions,
         keyPathFilter,
+        fieldNameExclusions,
       });
       const created: ConversionPreset = {
         id,
@@ -578,7 +676,7 @@ export function useConversion() {
       setActivePresetId(id);
       return created;
     },
-    [mode, rules, exclusions, keyPathFilter]
+    [mode, rules, exclusions, keyPathFilter, fieldNameExclusions]
   );
 
   const updateCustomPreset = useCallback(
@@ -591,6 +689,7 @@ export function useConversion() {
         rules,
         exclusions,
         keyPathFilter,
+        fieldNameExclusions,
       });
       setCustomPresets((prev) =>
         prev.map((item) => {
@@ -607,7 +706,7 @@ export function useConversion() {
       }
       return updatedPreset;
     },
-    [mode, rules, exclusions, keyPathFilter]
+    [mode, rules, exclusions, keyPathFilter, fieldNameExclusions]
   );
 
   const deleteCustomPreset = useCallback((presetId: string) => {
@@ -667,16 +766,25 @@ export function useConversion() {
         rules,
         mode,
         exclusions,
+        fieldNameExclusions,
         keyPathFilter,
         autoConvert,
       };
       if (autoConvert) {
-        executeConversion(sample, targetFormat, rules, mode, exclusions, keyPathFilter);
+        executeConversion(
+          sample,
+          targetFormat,
+          rules,
+          mode,
+          exclusions,
+          keyPathFilter,
+          fieldNameExclusions
+        );
       } else {
         setIsDirty(true);
       }
     },
-    [autoConvert, executeConversion, rules, mode, exclusions, keyPathFilter]
+    [autoConvert, executeConversion, rules, mode, exclusions, keyPathFilter, fieldNameExclusions]
   );
 
   const importContent = useCallback(
@@ -694,16 +802,35 @@ export function useConversion() {
         rules,
         mode,
         exclusions,
+        fieldNameExclusions,
         keyPathFilter,
         autoConvert,
       };
       if (autoConvert) {
-        executeConversion(content, targetFormat, rules, mode, exclusions, keyPathFilter);
+        executeConversion(
+          content,
+          targetFormat,
+          rules,
+          mode,
+          exclusions,
+          keyPathFilter,
+          fieldNameExclusions
+        );
       } else {
         setIsDirty(true);
       }
     },
-    [autoConvert, executeConversion, extension, format, rules, mode, exclusions, keyPathFilter]
+    [
+      autoConvert,
+      executeConversion,
+      extension,
+      format,
+      rules,
+      mode,
+      exclusions,
+      keyPathFilter,
+      fieldNameExclusions,
+    ]
   );
 
   return {
@@ -726,6 +853,11 @@ export function useConversion() {
     removeExclusion,
     clearExclusions,
     quickExcludeText,
+    fieldNameExclusions,
+    addFieldNameExclusion,
+    updateFieldNameExclusion,
+    removeFieldNameExclusion,
+    clearFieldNameExclusions,
     keyPathFilter,
     setKeyPathFilterMode,
     addKeyPathRule,

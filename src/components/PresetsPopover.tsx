@@ -65,7 +65,7 @@ export function PresetsPopover({
         <Button
           type="button"
           variant="secondary"
-          className="gap-1.5 px-2"
+          className="gap-1.5 px-1.5"
           aria-label={
             activePreset
               ? `Presets (${activePreset.name}${isPresetModified ? ', modified' : ''})`

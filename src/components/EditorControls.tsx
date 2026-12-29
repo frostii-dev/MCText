@@ -111,7 +111,7 @@ export function EditorControls({
         </Tooltip>
       </div>
 
-      <div className="hidden h-5 w-px bg-zinc-800 sm:block mx-0.5" aria-hidden="true" />
+      <div className="hidden h-5 w-px bg-zinc-800 sm:block" aria-hidden="true" />
 
       <Tooltip>
         <TooltipTrigger asChild>
@@ -143,7 +143,7 @@ export function EditorControls({
       >
         <SelectTrigger
           aria-label="Editor Font Size"
-          className="w-[74px] px-2 tabular-nums"
+          className="w-[72px] shrink-0 gap-1 px-2 tabular-nums"
         >
           <SelectValue>{fontSize}px</SelectValue>
         </SelectTrigger>
