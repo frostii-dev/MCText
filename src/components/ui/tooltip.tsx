@@ -15,7 +15,7 @@ const TooltipContent = React.forwardRef<
       ref={ref}
       sideOffset={sideOffset}
       className={cn(
-        'mctext-popover z-50 overflow-hidden rounded-md border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 shadow-xl shadow-black/40',
+        'mctext-popover z-50 overflow-hidden rounded-none border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-100 shadow-xl shadow-black/40',
         className
       )}
       {...props}

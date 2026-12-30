@@ -1,4 +1,4 @@
-import { hasUnsafeRegexPattern } from './exclusions';
+import { compileRegexPattern } from './exclusions';
 import type { ExclusionMatchMode, FieldNameExclusion } from './types';
 
 export interface FieldNameValidationResult {
@@ -14,11 +14,11 @@ export type FieldNameMatcher =
 /**
  * Validates a field-name exclusion pattern (exact literal or JavaScript RegExp).
  *
- * Reuses the exact empty-pattern, 500-character length, and ReDoS nested-quantifier
- * safety semantics from `exclusions.ts`. Regexes are intentionally compiled WITHOUT
- * the `g` flag so calling `regex.test(key)` across multiple keys never suffers from
- * stateful `lastIndex` flipping. The `u` flag is added only when the pattern contains
- * Unicode escapes (`\p{...}`, `\P{...}`, `\u{...}`) or astral characters.
+ * Reuses the shared `compileRegexPattern` path from `exclusions.ts` (empty check,
+ * 500-character limit, structural ReDoS safety check, and `u`-flag compilation with
+ * non-`u` retry fallback). Regexes are intentionally compiled WITHOUT the `g` flag so
+ * calling `regex.test(key)` across multiple keys never suffers from stateful `lastIndex`
+ * flipping.
  */
 export function validateFieldNameExclusion(
   pattern: string,
@@ -28,29 +28,9 @@ export function validateFieldNameExclusion(
     return { valid: true, error: null };
   }
 
-  if (pattern.length === 0) {
-    return { valid: false, error: 'Regular expression cannot be empty.' };
-  }
-
-  const safetyError = hasUnsafeRegexPattern(pattern);
-  if (safetyError) {
-    return { valid: false, error: safetyError };
-  }
-
-  // Check for Unicode property/code-point escapes or UTF-16 surrogate pairs (astral chars),
-  // since [^\u0000-\uFFFF] cannot match in a non-unicode JS RegExp.
-  const needsUnicodeFlag = /\\[pPu]\{|[\uD800-\uDBFF][\uDC00-\uDFFF]/.test(pattern);
   // IMPORTANT: Never add the 'g' flag here — `RegExp.prototype.test` mutates
   // `lastIndex` on global regexes and produces false negatives across keys.
-  const flags = needsUnicodeFlag ? 'u' : '';
-
-  try {
-    const regex = new RegExp(pattern, flags);
-    return { valid: true, error: null, regex };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Invalid regular expression.';
-    return { valid: false, error: message };
-  }
+  return compileRegexPattern(pattern, { global: false });
 }
 
 /**

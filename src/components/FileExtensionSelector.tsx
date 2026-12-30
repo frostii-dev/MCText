@@ -43,7 +43,7 @@ export function FileExtensionSelector({
     >
       <SelectTrigger
         aria-label="File Extension"
-        className="w-[198px] px-2.5 text-xs"
+        className="h-[var(--toolbar-control-height)] w-[192px] rounded-none border border-zinc-800 bg-zinc-950/80 px-2.5 text-xs hover:border-zinc-700 hover:bg-zinc-800/80 data-[state=open]:bg-zinc-800"
       >
         <div className="flex items-center gap-1.5 min-w-0">
           <FileCode2 className="h-3.5 w-3.5 text-zinc-400 shrink-0" />

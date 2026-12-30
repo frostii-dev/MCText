@@ -28,7 +28,7 @@ const OVERSCAN_ROWS = 6;
 
 function getSegmentClassName(seg: PreviewSegment, highlightPlaceholders: boolean): string {
   if (seg.isPlaceholder && highlightPlaceholders) {
-    return 'mx-0.5 inline-block rounded border border-zinc-700/80 bg-zinc-800/85 px-1 py-0 text-[11px] text-lime-300';
+    return 'mx-0.5 inline-block rounded-none border border-zinc-700/80 bg-zinc-800/85 px-1 py-0 text-[11px] text-lime-300';
   }
   const classes: string[] = [];
   if (seg.bold) classes.push('font-bold');
@@ -41,7 +41,7 @@ function getSegmentClassName(seg: PreviewSegment, highlightPlaceholders: boolean
     classes.push('line-through');
   }
   if (seg.obfuscated) {
-    classes.push('rounded-sm bg-zinc-800/70 px-0.5 tracking-wider opacity-80');
+    classes.push('rounded-none bg-zinc-800/70 px-0.5 tracking-wider opacity-80');
   }
   return classes.join(' ');
 }
@@ -105,7 +105,7 @@ const PreviewEntryCard = memo(function PreviewEntryCard({
       data-testid={`preview-entry-${index}`}
       onClick={() => onJumpToLine?.(entry.line)}
       title={`Jump to line ${entry.line} (${entry.path})`}
-      className="group block w-full rounded border border-zinc-800/75 bg-black/60 px-2.5 py-1.5 text-left transition-colors hover:border-lime-400/40 hover:bg-zinc-900/80 cursor-pointer"
+      className="group block w-full rounded-none border border-zinc-800/75 bg-black/60 px-2.5 py-1.5 text-left transition-colors hover:border-lime-400/40 hover:bg-zinc-900/80 cursor-pointer"
     >
       <div className="mb-0.5 flex items-center justify-between gap-2 font-mono text-[10px] text-zinc-500">
         <span className="truncate">{entry.path}</span>
@@ -346,7 +346,7 @@ export function MinecraftPreviewDrawer({
   return (
     <div
       data-testid="minecraft-preview-drawer"
-      className="mctext-fade-enter flex h-[220px] shrink-0 flex-col border-t border-zinc-800 bg-[#0b0b0e]"
+      className="flex h-[220px] shrink-0 flex-col border-t border-zinc-800 bg-[#0b0b0e]"
     >
       <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 bg-zinc-900/90 px-3 text-[11px]">
         <div className="flex min-w-0 items-center gap-2 text-zinc-200">
@@ -375,7 +375,7 @@ export function MinecraftPreviewDrawer({
                 onClick={handleJumpTop}
                 title="Jump to first message"
                 aria-label="Jump to first preview message"
-                className="inline-flex h-5 w-5 items-center justify-center rounded border border-zinc-800 bg-zinc-950 text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100 cursor-pointer"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-none border border-zinc-800 bg-zinc-950 text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100 cursor-pointer"
               >
                 <ArrowUpToLine className="h-3 w-3" />
               </button>
@@ -384,7 +384,7 @@ export function MinecraftPreviewDrawer({
                 onClick={handleJumpBottom}
                 title="Jump to last message"
                 aria-label="Jump to last preview message"
-                className="inline-flex h-5 w-5 items-center justify-center rounded border border-zinc-800 bg-zinc-950 text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100 cursor-pointer"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-none border border-zinc-800 bg-zinc-950 text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-100 cursor-pointer"
               >
                 <ArrowDownToLine className="h-3 w-3" />
               </button>
@@ -395,7 +395,7 @@ export function MinecraftPreviewDrawer({
             type="button"
             onClick={() => setHighlightPlaceholders((prev) => !prev)}
             aria-pressed={highlightPlaceholders}
-            className={`rounded border px-1.5 py-0.5 text-[10px] transition-colors cursor-pointer ${
+            className={`rounded-none border px-1.5 py-0.5 text-[10px] transition-colors cursor-pointer ${
               highlightPlaceholders
                 ? 'border-lime-400/35 bg-lime-400/10 text-lime-300'
                 : 'border-zinc-700/80 bg-zinc-950 text-zinc-400 hover:text-zinc-200'
@@ -408,7 +408,7 @@ export function MinecraftPreviewDrawer({
             type="button"
             onClick={onCollapse}
             aria-label="Collapse In-Game Preview"
-            className="inline-flex h-5 w-5 items-center justify-center rounded text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100 cursor-pointer"
+            className="inline-flex h-5 w-5 items-center justify-center rounded-none text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100 cursor-pointer"
           >
             <ChevronDown className="h-3.5 w-3.5" />
           </button>

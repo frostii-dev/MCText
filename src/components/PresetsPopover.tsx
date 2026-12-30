@@ -64,8 +64,9 @@ export function PresetsPopover({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="secondary"
-          className="gap-1.5 px-1.5"
+          variant="ghost"
+          size="sm"
+          className="h-full gap-1.5 rounded-none border-0 bg-transparent px-2 text-xs text-zinc-200 shadow-none hover:bg-zinc-800/80 hover:text-zinc-100 data-[state=open]:bg-zinc-800 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0"
           aria-label={
             activePreset
               ? `Presets (${activePreset.name}${isPresetModified ? ', modified' : ''})`
@@ -76,7 +77,7 @@ export function PresetsPopover({
           <span>Presets</span>
           {activePreset && (
             <span
-              className={`h-1.5 w-1.5 rounded-full ${
+              className={`h-1.5 w-1.5 rounded-none ${
                 isPresetModified ? 'bg-amber-400' : 'bg-lime-400'
               }`}
               aria-hidden="true"
@@ -95,7 +96,7 @@ export function PresetsPopover({
           </div>
           {activePreset && (
             <span
-              className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium ${
+              className={`shrink-0 rounded-none border px-1.5 py-0.5 text-[10px] font-medium ${
                 isPresetModified
                   ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
                   : 'border-lime-400/30 bg-lime-400/10 text-lime-300'
@@ -113,7 +114,7 @@ export function PresetsPopover({
               <div
                 key={preset.id}
                 data-testid={`preset-item-${preset.id}`}
-                className={`group flex items-center justify-between gap-2 rounded-md border p-2 transition-colors ${
+                className={`group flex items-center justify-between gap-2 rounded-none border p-2 transition-colors ${
                   isActive
                     ? isPresetModified
                       ? 'border-amber-500/40 bg-zinc-950/90'
@@ -137,7 +138,7 @@ export function PresetsPopover({
                     <span className="truncate text-xs font-medium text-zinc-100">
                       {preset.name}
                     </span>
-                    <span className="shrink-0 rounded border border-zinc-800 bg-zinc-900 px-1 py-0.5 text-[9px] font-medium uppercase tracking-wide text-zinc-400">
+                    <span className="shrink-0 rounded-none border border-zinc-800 bg-zinc-900 px-1 py-0.5 text-[9px] font-medium uppercase tracking-wide text-zinc-400">
                       {preset.builtIn ? 'Built-in' : 'Custom'}
                     </span>
                   </div>
@@ -154,7 +155,7 @@ export function PresetsPopover({
                         onClick={() => onUpdateCustomPreset(preset.id)}
                         title="Update preset with current settings"
                         aria-label={`Update preset ${preset.name}`}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded border border-lime-400/30 bg-lime-400/10 text-lime-300 transition-colors hover:bg-lime-400/20 cursor-pointer"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-none border border-lime-400/30 bg-lime-400/10 text-lime-300 transition-colors hover:bg-lime-400/20 cursor-pointer"
                       >
                         <RefreshCw className="h-3.5 w-3.5" />
                       </button>
@@ -164,7 +165,7 @@ export function PresetsPopover({
                       onClick={() => onDeleteCustomPreset(preset.id)}
                       title="Delete preset"
                       aria-label={`Delete preset ${preset.name}`}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded text-zinc-400 transition-colors hover:bg-red-950/50 hover:text-red-300 cursor-pointer"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-none text-zinc-400 transition-colors hover:bg-red-950/50 hover:text-red-300 cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -186,7 +187,7 @@ export function PresetsPopover({
             placeholder="Save current settings as preset..."
             aria-label="New preset name"
             maxLength={48}
-            className="h-7 min-w-0 flex-1 rounded border border-zinc-700/80 bg-zinc-900 px-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-lime-400 focus:outline-none focus:ring-1 focus:ring-lime-400/30"
+            className="h-7 min-w-0 flex-1 rounded-none border border-zinc-700/80 bg-zinc-900 px-2 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-lime-400 focus:outline-none focus:ring-1 focus:ring-lime-400/30"
           />
           <Button
             type="submit"

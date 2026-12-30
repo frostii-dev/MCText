@@ -131,7 +131,7 @@ const SelectTrigger = React.forwardRef<
           }
         }}
         className={cn(
-          'flex h-8 items-center justify-between gap-2 whitespace-nowrap shrink-0 rounded-md border border-zinc-800 bg-zinc-800/80 px-2.5 py-1.5 text-xs font-medium text-zinc-100 transition-all duration-150 hover:bg-zinc-800 hover:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-lime-400 focus:ring-offset-1 focus:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer',
+          'flex h-8 items-center justify-between gap-2 whitespace-nowrap shrink-0 rounded-none border border-zinc-800 bg-zinc-800/80 px-2.5 py-1.5 text-xs font-medium text-zinc-100 transition-colors duration-150 hover:bg-zinc-800 hover:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-lime-400 focus:ring-offset-1 focus:ring-offset-zinc-950 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer',
           className
         )}
         {...props}
@@ -243,7 +243,7 @@ const SelectContent = React.forwardRef<
             selected?.focus();
           }}
           className={cn(
-            'mctext-popover relative z-50 min-w-[6.5rem] overflow-hidden rounded-md border border-zinc-800 bg-zinc-900 p-1 text-zinc-100 shadow-2xl shadow-black/50 outline-none',
+            'mctext-popover relative z-50 min-w-[6.5rem] overflow-hidden rounded-none border border-zinc-800 bg-zinc-900 p-1 text-zinc-100 shadow-2xl shadow-black/50 outline-none',
             className
           )}
           {...props}
@@ -288,7 +288,7 @@ const SelectItem = React.forwardRef<HTMLButtonElement, SelectItemProps>(
           setOpen(false);
         }}
         className={cn(
-          'relative flex w-full cursor-pointer select-none items-center rounded-sm py-1.5 pl-7 pr-2.5 text-left text-xs outline-none transition-colors hover:bg-zinc-800/80 focus:bg-accent focus:text-accent-foreground disabled:pointer-events-none disabled:opacity-50',
+          'relative flex w-full cursor-pointer select-none items-center rounded-none py-1.5 pl-7 pr-2.5 text-left text-xs outline-none transition-colors hover:bg-zinc-800/80 focus:bg-accent focus:text-accent-foreground disabled:pointer-events-none disabled:opacity-50',
           isSelected ? 'text-zinc-100 font-medium' : 'text-zinc-200',
           className
         )}

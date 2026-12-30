@@ -173,3 +173,54 @@ test('YAML, Properties (incl. continuations), and .txt no-op behave consistently
   const dispatchedTxt = convertByFormat(txt, 'txt', { rules: allOn, mode: 'uppercase' }, entries);
   assert.deepEqual(dispatchedTxt, txtRes);
 });
+
+test('Complex field-name regexes share ReDoS guard, support lookarounds/alternations/Unicode, and fall back when u-flag rejects identity escapes', () => {
+  // Grouped alternation & bounded nested quantifier
+  const altMatchers = compileFieldNameMatchers([
+    { id: 'fn-alt', pattern: '(?:foo|bar)baz', mode: 'regex', enabled: true },
+    { id: 'fn-bnd', pattern: '(?:ab{1,3})+', mode: 'regex', enabled: true },
+    { id: 'fn-la', pattern: 'foo(?=bar)', mode: 'regex', enabled: true },
+    { id: 'fn-lb', pattern: '(?<=foo)bar', mode: 'regex', enabled: true },
+    { id: 'fn-del', pattern: '(?:[a-z]+_)+', mode: 'regex', enabled: true },
+    { id: 'fn-lagrp', pattern: '((?=\\w+)raw)+', mode: 'regex', enabled: true },
+  ]);
+  assert.equal(doesKeyMatchFieldNameExclusion('foobaz', altMatchers), true);
+  assert.equal(doesKeyMatchFieldNameExclusion('barbaz', altMatchers), true);
+  assert.equal(doesKeyMatchFieldNameExclusion('abb', altMatchers), true);
+  assert.equal(doesKeyMatchFieldNameExclusion('foobar', altMatchers), true);
+  assert.equal(doesKeyMatchFieldNameExclusion('msg_', altMatchers), true);
+  assert.equal(doesKeyMatchFieldNameExclusion('raw', altMatchers), true);
+  assert.equal(doesKeyMatchFieldNameExclusion('other', altMatchers), false);
+
+  // Ambiguous unsafe ReDoS patterns stay rejected
+  for (const unsafe of ['(a+)+', '(a*)*', '(a|aa)+', '(?:x+y?)+']) {
+    const res = validateFieldNameExclusion(unsafe, 'regex');
+    assert.equal(res.valid, false, `Expected unsafe pattern rejected: ${unsafe}`);
+  }
+
+  // Anchored ^raw$ matches multiple consecutive keys without global flag statefulness
+  const anchVal = validateFieldNameExclusion('^raw$', 'regex');
+  assert.equal(anchVal.valid, true);
+  assert.equal(anchVal.regex?.global, false);
+  const anchMatchers = compileFieldNameMatchers([
+    { id: 'fn-anch', pattern: '^raw$', mode: 'regex', enabled: true },
+  ]);
+  assert.equal(doesKeyMatchFieldNameExclusion('raw', anchMatchers), true);
+  assert.equal(doesKeyMatchFieldNameExclusion('raw', anchMatchers), true);
+  assert.equal(doesKeyMatchFieldNameExclusion('raw2', anchMatchers), false);
+
+  // u-flag fallback: emoji + identity escape \- fails with 'u' but succeeds without 'u'
+  const fallbackVal = validateFieldNameExclusion('🔒\\-key', 'regex');
+  assert.equal(fallbackVal.valid, true);
+  assert.equal(fallbackVal.regex?.unicode, false);
+  assert.equal(fallbackVal.regex?.global, false);
+  const fallbackMatchers = compileFieldNameMatchers([
+    { id: 'fn-fb', pattern: '🔒\\-key', mode: 'regex', enabled: true },
+  ]);
+  assert.equal(doesKeyMatchFieldNameExclusion('🔒-key', fallbackMatchers), true);
+
+  // Near & over 500-char limit
+  assert.equal(validateFieldNameExclusion('a'.repeat(500), 'regex').valid, true);
+  assert.equal(validateFieldNameExclusion('a'.repeat(501), 'regex').valid, false);
+});
+

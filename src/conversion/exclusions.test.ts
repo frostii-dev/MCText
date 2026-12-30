@@ -334,3 +334,152 @@ test('Negate Expression — disabled rules, invalid regexes, empty patterns, and
   assert.equal(emptyInput.value, '');
 });
 
+test('Complex Regex — grouped alternation, bounded nested quantifiers, and lookarounds match cleanly', () => {
+  // Grouped alternation: (?:foo|bar)baz
+  const alt = convertProtectedText('foobarbaz and barbaz plus other', allOn, 'uppercase', [
+    rule('alt', '(?:foo|bar)baz', 'regex'),
+  ]);
+  assert.equal(alt.value, 'FOObarbaz AND barbaz PLUS OTHER');
+
+  // Bounded nested quantifier: (?:ab{1,3})+
+  const bounded = convertProtectedText('hello ab abb abbb ababbb world', allOn, 'uppercase', [
+    rule('bnd', '(?:ab{1,3})+', 'regex'),
+  ]);
+  assert.equal(bounded.value, 'HELLO ab abb abbb ababbb WORLD');
+
+  // Safe repeated groups with disjoint delimiters/classes (previously false-positived by ReDoS heuristic)
+  for (const safePattern of [
+    '(?:<[^>]+>)+',
+    '(?:[a-z]+\\s+)+',
+    '(?:[a-z]+,)+',
+    '(?:\\d+\\.)+',
+    '(?:foo\\d+bar|baz)+',
+    '((?=\\w+)foo)+',
+    '(?:foo|bar)+',
+  ]) {
+    const check = validateExclusionPattern(safePattern, 'regex');
+    assert.equal(check.valid, true, `Expected safe pattern to be accepted: ${safePattern} (${check.error})`);
+  }
+
+  // Lookahead-wrapped group matches correctly
+  const lookaheadGroup = convertProtectedText('foofoo bar', allOn, 'uppercase', [
+    rule('la-grp', '((?=\\w+)foo)+', 'regex'),
+  ]);
+  assert.equal(lookaheadGroup.value, 'foofoo BAR');
+
+  // Disjoint literal-delimited repeat matches correctly
+  const dotNums = convertProtectedText('ver 1.2.3. ok', allOn, 'uppercase', [
+    rule('dot-nums', '(?:\\d+\\.)+', 'regex'),
+  ]);
+  assert.equal(dotNums.value, 'VER 1.2.3. OK');
+
+  // Lookahead: foo(?=bar)
+  const lookahead = convertProtectedText('foobar foobaz', allOn, 'uppercase', [
+    rule('la', 'foo(?=bar)', 'regex'),
+  ]);
+  assert.equal(lookahead.value, 'fooBAR FOOBAZ');
+
+  // Lookbehind: (?<=foo)bar
+  const lookbehind = convertProtectedText('foobar bazbar', allOn, 'uppercase', [
+    rule('lb', '(?<=foo)bar', 'regex'),
+  ]);
+  assert.equal(lookbehind.value, 'FOObar BAZBAR');
+});
+
+test('Complex Regex — ReDoS guard still rejects genuinely ambiguous nested unbounded quantifiers and alternations', () => {
+  for (const unsafePattern of [
+    '(a+)+',
+    '(a*)*',
+    '(a+)*',
+    '(a|aa)+',
+    '(aa|a)+',
+    '(?:x+y?)+',
+    '(?:a+\\s*)+',
+    '(\\w+)*',
+    '(?:.*)+',
+    '(\\w|\\d)+',
+    '(?:(?=(a+)+)foo)',
+  ]) {
+    const check = validateExclusionPattern(unsafePattern, 'regex');
+    assert.equal(check.valid, false, `Expected unsafe pattern to be rejected: ${unsafePattern}`);
+    assert.match(check.error ?? '', /unsafe|nested|backtracking/i);
+  }
+});
+
+test('Complex Regex — anchored patterns do not leak lastIndex state across consecutive strings', () => {
+  const rules = [rule('anch', '^raw$', 'regex')];
+  const first = convertProtectedText('raw', allOn, 'uppercase', rules);
+  const second = convertProtectedText('raw', allOn, 'uppercase', rules);
+  const nonMatch = convertProtectedText('raw text', allOn, 'uppercase', rules);
+
+  assert.equal(first.value, 'raw');
+  assert.equal(second.value, 'raw');
+  assert.equal(nonMatch.value, 'RAW TEXT');
+});
+
+test('Complex Regex — Unicode property escape, astral emoji u-flag, and u-flag fallback for identity escapes', () => {
+  // Unicode property escape uses 'gu'
+  const propCheck = validateExclusionPattern('\\p{L}+', 'regex');
+  assert.equal(propCheck.valid, true);
+  assert.equal(propCheck.regex?.unicode, true);
+  assert.equal(propCheck.regex?.global, true);
+
+  const propRes = convertProtectedText('café 123', allOn, 'uppercase', [
+    rule('up', '\\p{L}+', 'regex'),
+  ]);
+  assert.equal(propRes.value, 'café 123');
+
+  // Astral emoji pattern enables 'u' flag properly in exclusions.ts too
+  const emojiCheck = validateExclusionPattern('🎮+', 'regex');
+  assert.equal(emojiCheck.valid, true);
+  assert.equal(emojiCheck.regex?.unicode, true);
+  assert.equal(emojiCheck.regex?.global, true);
+
+  const emojiRes = convertProtectedText('play 🎮🎮 now', allOn, 'uppercase', [
+    rule('em', '🎮+', 'regex'),
+  ]);
+  assert.equal(emojiRes.value, 'PLAY 🎮🎮 NOW');
+
+  // Identity escape \- outside a character class throws under 'u' but compiles via fallback without 'u'
+  const fallbackEmoji = validateExclusionPattern('🔒\\-key', 'regex');
+  assert.equal(fallbackEmoji.valid, true);
+  assert.equal(fallbackEmoji.regex?.unicode, false);
+  const fallbackEmojiRes = convertProtectedText('use 🔒-key now', allOn, 'uppercase', [
+    rule('fb-em', '🔒\\-key', 'regex'),
+  ]);
+  assert.equal(fallbackEmojiRes.value, 'USE 🔒-key NOW');
+
+  const fallbackProp = validateExclusionPattern('\\p{L}+\\-foo', 'regex');
+  assert.equal(fallbackProp.valid, true);
+  assert.equal(fallbackProp.regex?.unicode, false);
+
+  // Pattern that fails BOTH 'u' and non-'u' compilation stays invalid
+  const trulyInvalid = validateExclusionPattern('🔒\\-key[unclosed', 'regex');
+  assert.equal(trulyInvalid.valid, false);
+  assert.ok(trulyInvalid.error);
+});
+
+test('Complex Regex — 500-char limit and 5000-match cap behave as specified without hanging', () => {
+  const atLimit = validateExclusionPattern('a'.repeat(500), 'regex');
+  assert.equal(atLimit.valid, true);
+
+  const overLimit = validateExclusionPattern('a'.repeat(501), 'regex');
+  assert.equal(overLimit.valid, false);
+  assert.match(overLimit.error ?? '', /500/);
+
+  // Dense pattern matching 6000 characters caps at 5000 protected spans; rule remains active
+  const denseInput = 'a'.repeat(6000);
+  const denseRes = convertProtectedText(denseInput, allOn, 'uppercase', [
+    rule('dense', 'a', 'regex'),
+  ]);
+  assert.equal(denseRes.value.slice(0, 5000), 'a'.repeat(5000));
+  assert.equal(denseRes.value.slice(5000), 'A'.repeat(1000));
+
+  // Zero-width lookaround on astral emoji string terminates cleanly
+  const zwEmoji = convertProtectedText('a🎮b', allOn, 'uppercase', [
+    rule('zw-em', '(?=🎮)', 'regex'),
+  ]);
+  assert.equal(zwEmoji.value, 'A🎮B');
+});
+
+

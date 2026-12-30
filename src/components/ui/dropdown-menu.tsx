@@ -40,7 +40,7 @@ const DropdownMenuContent = React.forwardRef<
             allowCloseAutoFocusRef.current = false;
           }}
           className={cn(
-            'mctext-popover z-50 min-w-[12rem] overflow-hidden rounded-md border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-100 shadow-2xl shadow-black/50',
+            'mctext-popover z-50 min-w-[12rem] overflow-hidden rounded-none border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-100 shadow-2xl shadow-black/50',
             className
           )}
           {...props}
@@ -58,7 +58,7 @@ const DropdownMenuItem = React.forwardRef<
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
-      'relative flex cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1.5 text-xs outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      'relative flex cursor-pointer select-none items-center gap-2 rounded-none px-2 py-1.5 text-xs outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className
     )}
     {...props}

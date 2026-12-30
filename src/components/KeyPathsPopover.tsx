@@ -128,8 +128,9 @@ export function KeyPathsPopover({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="secondary"
-          className="gap-1.5 px-1.5"
+          variant="ghost"
+          size="sm"
+          className="h-full gap-1.5 rounded-none border-0 bg-transparent px-2 text-xs text-zinc-200 shadow-none hover:bg-zinc-800/80 hover:text-zinc-100 data-[state=open]:bg-zinc-800 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0"
           aria-label={`Key Paths (${mode === 'include' ? 'Include Only' : 'Exclude Matching'}, ${activeCount} paths active, ${activeFieldCount} field names active)`}
         >
           <FolderTree className="h-3.5 w-3.5 text-lime-400" />
@@ -173,7 +174,7 @@ export function KeyPathsPopover({
                 Target or skip specific config keys and nested paths during conversion.
               </p>
             </div>
-            <span className="shrink-0 rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 tabular-nums">
+            <span className="shrink-0 rounded-none border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 tabular-nums">
               {activeCount} active
             </span>
           </div>
@@ -182,14 +183,14 @@ export function KeyPathsPopover({
           <div
             role="radiogroup"
             aria-label="Key-path filtering mode"
-            className="mb-2.5 grid grid-cols-2 gap-1 rounded-md border border-zinc-800 bg-zinc-950 p-1"
+            className="mb-2.5 grid grid-cols-2 gap-1 rounded-none border border-zinc-800 bg-zinc-950 p-1"
           >
             <button
               type="button"
               role="radio"
               aria-checked={mode === 'exclude'}
               onClick={() => onModeChange('exclude')}
-              className={`rounded px-2 py-1.5 text-xs transition-colors cursor-pointer ${
+              className={`rounded-none px-2 py-1.5 text-xs transition-colors cursor-pointer ${
                 mode === 'exclude'
                   ? 'border border-lime-400/30 bg-lime-400/15 font-medium text-lime-300'
                   : 'border border-transparent text-zinc-400 hover:bg-zinc-800/80 hover:text-zinc-100'
@@ -202,7 +203,7 @@ export function KeyPathsPopover({
               role="radio"
               aria-checked={mode === 'include'}
               onClick={() => onModeChange('include')}
-              className={`rounded px-2 py-1.5 text-xs transition-colors cursor-pointer ${
+              className={`rounded-none px-2 py-1.5 text-xs transition-colors cursor-pointer ${
                 mode === 'include'
                   ? 'border border-lime-400/30 bg-lime-400/15 font-medium text-lime-300'
                   : 'border border-transparent text-zinc-400 hover:bg-zinc-800/80 hover:text-zinc-100'
@@ -215,7 +216,7 @@ export function KeyPathsPopover({
           {isIncludeEmpty && (
             <div
               role="status"
-              className="mb-2.5 flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-snug text-amber-300"
+              className="mb-2.5 flex items-start gap-2 rounded-none border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-snug text-amber-300"
             >
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
@@ -228,7 +229,7 @@ export function KeyPathsPopover({
           {/* Rule rows */}
           <div className="max-h-[155px] space-y-1.5 overflow-y-auto pr-0.5">
             {rules.length === 0 ? (
-              <div className="rounded-md border border-dashed border-zinc-800 bg-zinc-950/60 px-3 py-3 text-center">
+              <div className="rounded-none border border-dashed border-zinc-800 bg-zinc-950/60 px-3 py-3 text-center">
                 <p className="text-xs text-zinc-400">
                   {mode === 'include'
                     ? 'No included key paths added yet.'
@@ -244,7 +245,7 @@ export function KeyPathsPopover({
                 <div
                   key={rule.id}
                   data-testid={`keypath-row-${index}`}
-                  className="flex items-center gap-1.5 rounded-md border border-zinc-800 bg-zinc-950/70 p-2"
+                  className="flex items-center gap-1.5 rounded-none border border-zinc-800 bg-zinc-950/70 p-2"
                 >
                   <input
                     ref={(el) => {
@@ -260,7 +261,7 @@ export function KeyPathsPopover({
                     placeholder="e.g. messages.** or motd-lines[0]"
                     aria-label={`Key path pattern ${index + 1}`}
                     spellCheck={false}
-                    className="h-7 min-w-0 flex-1 rounded border border-zinc-700/80 bg-zinc-900 px-2 font-mono text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-lime-400 focus:outline-none focus:ring-1 focus:ring-lime-400/30"
+                    className="h-7 min-w-0 flex-1 rounded-none border border-zinc-700/80 bg-zinc-900 px-2 font-mono text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-lime-400 focus:outline-none focus:ring-1 focus:ring-lime-400/30"
                   />
 
                   <Switch
@@ -274,7 +275,7 @@ export function KeyPathsPopover({
                     type="button"
                     onClick={() => onRemoveRule(rule.id)}
                     aria-label={`Remove key path ${index + 1}`}
-                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-zinc-400 transition-colors duration-150 hover:bg-red-950/50 hover:text-red-300 focus:outline-none focus:ring-1 focus:ring-lime-400 cursor-pointer"
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-none text-zinc-400 transition-colors duration-150 hover:bg-red-950/50 hover:text-red-300 focus:outline-none focus:ring-1 focus:ring-lime-400 cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -299,7 +300,7 @@ export function KeyPathsPopover({
                       type="button"
                       onClick={() => handleToggleQuickPath(path)}
                       aria-pressed={isSelected}
-                      className={`rounded border px-1.5 py-0.5 font-mono text-[11px] transition-colors cursor-pointer ${
+                      className={`rounded-none border px-1.5 py-0.5 font-mono text-[11px] transition-colors cursor-pointer ${
                         isSelected
                           ? 'border-lime-400/50 bg-lime-400/15 text-lime-300'
                           : 'border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-zinc-100'
@@ -355,14 +356,14 @@ export function KeyPathsPopover({
                 Overrides Include Only mode.
               </p>
             </div>
-            <span className="shrink-0 rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 tabular-nums">
+            <span className="shrink-0 rounded-none border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 tabular-nums">
               {activeFieldCount} active
             </span>
           </div>
 
           <div className="max-h-[165px] space-y-2 overflow-y-auto pr-0.5">
             {fieldNameExclusions.length === 0 ? (
-              <div className="rounded-md border border-dashed border-zinc-800 bg-zinc-950/60 px-3 py-3 text-center">
+              <div className="rounded-none border border-dashed border-zinc-800 bg-zinc-950/60 px-3 py-3 text-center">
                 <p className="text-xs text-zinc-400">No field-name exclusions configured.</p>
                 <p className="mt-1 text-[11px] text-zinc-500">
                   Add a key name like <span className="font-mono text-zinc-400">raw</span> or a
@@ -381,7 +382,7 @@ export function KeyPathsPopover({
                   <div
                     key={entry.id}
                     data-testid={`fieldname-row-${index}`}
-                    className={`rounded-md border p-2 transition-colors duration-150 ${
+                    className={`rounded-none border p-2 transition-colors duration-150 ${
                       hasRegexError
                         ? 'border-red-500/40 bg-zinc-950/80'
                         : 'border-zinc-800 bg-zinc-950/70'
@@ -409,7 +410,7 @@ export function KeyPathsPopover({
                         aria-label={`Field name pattern ${index + 1}`}
                         aria-invalid={hasRegexError}
                         spellCheck={false}
-                        className={`h-7 min-w-0 flex-1 rounded border bg-zinc-900 px-2 font-mono text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-1 ${
+                        className={`h-7 min-w-0 flex-1 rounded-none border bg-zinc-900 px-2 font-mono text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-1 ${
                           hasRegexError
                             ? 'border-red-500/70 focus:border-red-400 focus:ring-red-400/30'
                             : 'border-zinc-700/80 focus:border-lime-400 focus:ring-lime-400/30'
@@ -458,7 +459,7 @@ export function KeyPathsPopover({
                         type="button"
                         onClick={() => onRemoveFieldNameExclusion(entry.id)}
                         aria-label={`Remove field name exclusion ${index + 1}`}
-                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-zinc-400 transition-colors duration-150 hover:bg-red-950/50 hover:text-red-300 focus:outline-none focus:ring-1 focus:ring-lime-400 cursor-pointer"
+                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-none text-zinc-400 transition-colors duration-150 hover:bg-red-950/50 hover:text-red-300 focus:outline-none focus:ring-1 focus:ring-lime-400 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

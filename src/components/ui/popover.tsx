@@ -41,7 +41,7 @@ const PopoverContent = React.forwardRef<
             allowCloseAutoFocusRef.current = false;
           }}
           className={cn(
-            'mctext-popover z-50 w-72 rounded-md border border-zinc-800 bg-zinc-900 p-3 text-zinc-100 shadow-2xl shadow-black/50 outline-none',
+            'mctext-popover z-50 w-72 rounded-none border border-zinc-800 bg-zinc-900 p-3 text-zinc-100 shadow-2xl shadow-black/50 outline-none',
             className
           )}
           {...props}

@@ -69,8 +69,9 @@ export function ExcludedStringsPopover({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="secondary"
-          className="gap-1.5 px-1.5"
+          variant="ghost"
+          size="sm"
+          className="h-full gap-1.5 rounded-none border-0 bg-transparent px-2 text-xs text-zinc-200 shadow-none hover:bg-zinc-800/80 hover:text-zinc-100 data-[state=open]:bg-zinc-800 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0"
           aria-label={`Excluded Strings (${activeValidCount} active)`}
         >
           <Ban className="h-3.5 w-3.5 text-lime-400" />
@@ -105,7 +106,7 @@ export function ExcludedStringsPopover({
             </p>
           </div>
           {exclusions.length > 0 && (
-            <span className="shrink-0 rounded border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 tabular-nums">
+            <span className="shrink-0 rounded-none border border-zinc-800 bg-zinc-950 px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 tabular-nums">
               {activeValidCount} active
             </span>
           )}
@@ -113,7 +114,7 @@ export function ExcludedStringsPopover({
 
         <div className="max-h-[280px] space-y-2 overflow-y-auto pr-0.5">
           {exclusions.length === 0 ? (
-            <div className="rounded-md border border-dashed border-zinc-800 bg-zinc-950/60 px-3 py-4 text-center">
+            <div className="rounded-none border border-dashed border-zinc-800 bg-zinc-950/60 px-3 py-4 text-center">
               <p className="text-xs text-zinc-400">No exclusions configured.</p>
               <p className="mt-1 text-[11px] text-zinc-500">
                 Add a literal phrase or regular expression to keep matching text untouched.
@@ -133,7 +134,7 @@ export function ExcludedStringsPopover({
                 <div
                   key={entry.id}
                   data-testid={`exclusion-row-${index}`}
-                  className={`rounded-md border p-2 transition-colors duration-150 ${
+                  className={`rounded-none border p-2 transition-colors duration-150 ${
                     hasRegexError
                       ? 'border-red-500/40 bg-zinc-950/80'
                       : isNegated && entry.enabled
@@ -163,7 +164,7 @@ export function ExcludedStringsPopover({
                       aria-label={`Exclusion pattern ${index + 1}`}
                       aria-invalid={hasRegexError}
                       spellCheck={false}
-                      className={`h-7 min-w-0 flex-1 rounded border bg-zinc-900 px-2 font-mono text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-1 ${
+                      className={`h-7 min-w-0 flex-1 rounded-none border bg-zinc-900 px-2 font-mono text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-1 ${
                         hasRegexError
                           ? 'border-red-500/70 focus:border-red-400 focus:ring-red-400/30'
                           : 'border-zinc-700/80 focus:border-lime-400 focus:ring-lime-400/30'
@@ -212,7 +213,7 @@ export function ExcludedStringsPopover({
                       type="button"
                       onClick={() => onRemoveExclusion(entry.id)}
                       aria-label={`Remove exclusion ${index + 1}`}
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-zinc-400 transition-colors duration-150 hover:bg-red-950/50 hover:text-red-300 focus:outline-none focus:ring-1 focus:ring-lime-400 cursor-pointer"
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-none text-zinc-400 transition-colors duration-150 hover:bg-red-950/50 hover:text-red-300 focus:outline-none focus:ring-1 focus:ring-lime-400 cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

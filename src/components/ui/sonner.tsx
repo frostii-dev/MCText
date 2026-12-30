@@ -10,6 +10,7 @@ export function Toaster(props: ToasterProps) {
           background: '#18181b',
           color: '#f4f4f5',
           border: '1px solid #27272a',
+          borderRadius: '0px',
           fontSize: '12px',
           fontFamily: 'var(--font-sans)',
           boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',

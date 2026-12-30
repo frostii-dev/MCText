@@ -15,7 +15,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      'mctext-overlay fixed inset-0 z-50 bg-zinc-950/75 backdrop-blur-[2px]',
+      'fixed inset-0 z-50 bg-zinc-950/75 backdrop-blur-[2px]',
       className
     )}
     {...props}
@@ -33,7 +33,7 @@ const DialogContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
-          'mctext-dialog pointer-events-auto relative grid w-full max-w-md gap-4 rounded-lg border border-zinc-800 bg-zinc-900 p-5 text-zinc-100 shadow-2xl shadow-black/60 outline-none',
+          'pointer-events-auto relative grid w-full max-w-md gap-4 rounded-none border border-zinc-800 bg-zinc-900 p-5 text-zinc-100 shadow-2xl shadow-black/60 outline-none',
           className
         )}
         {...props}
@@ -42,7 +42,7 @@ const DialogContent = React.forwardRef<
         <DialogPrimitive.Close
           type="button"
           aria-label="Close dialog"
-          className="absolute right-4 top-4 rounded-sm p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+          className="absolute right-4 top-4 rounded-none p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
         >
           <X className="h-4 w-4" />
         </DialogPrimitive.Close>

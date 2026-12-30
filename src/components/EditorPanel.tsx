@@ -11,7 +11,7 @@ import {
   Upload,
 } from 'lucide-react';
 import * as monaco from 'monaco-editor';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { computeConfigDiff } from '../conversion/diff';
 import type {
   ConfigFormat,
@@ -27,11 +27,21 @@ import {
   ensureMonacoConfigured,
   remeasureAndLayoutMonacoEditors,
 } from '../lib/monacoSetup';
+import {
+  EditorContextMenu,
+  type EditorContextMenuGroup,
+} from './EditorContextMenu';
 import { MinecraftPreviewDrawer } from './MinecraftPreviewDrawer';
+import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 ensureMonacoConfigured();
+
+const IS_MAC_PLATFORM =
+  typeof navigator !== 'undefined' &&
+  /mac/i.test(`${navigator.platform || ''} ${navigator.userAgent || ''}`);
+const MOD_LABEL = IS_MAC_PLATFORM ? 'Cmd' : 'Ctrl';
 
 interface EditorPanelProps {
   variant: 'input' | 'output';
@@ -99,15 +109,323 @@ export function EditorPanel({
     line: 1,
     column: 1,
   });
+  const [contextMenu, setContextMenu] = useState<{
+    open: boolean;
+    x: number;
+    y: number;
+    hasSelection: boolean;
+    selection: monaco.Selection | null;
+    selectionText: string;
+    hadTextFocus: boolean;
+  }>({
+    open: false,
+    x: 0,
+    y: 0,
+    hasSelection: false,
+    selection: null,
+    selectionText: '',
+    hadTextFocus: false,
+  });
   const dragCounterRef = useRef(0);
   const editorContainerRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const diffDecorationsRef = useRef<monaco.editor.IEditorDecorationsCollection | null>(null);
+  const disposablesRef = useRef<monaco.IDisposable[]>([]);
+  const wasEditorFocusedRef = useRef(false);
+  const capturedSelectionRef = useRef<monaco.Selection | null>(null);
   const onQuickExcludeRef = useRef(onQuickExclude);
 
   useEffect(() => {
     onQuickExcludeRef.current = onQuickExclude;
   }, [onQuickExclude]);
+
+  const closeContextMenu = useCallback((restoreFocus = false) => {
+    setContextMenu((prev) => (prev.open ? { ...prev, open: false } : prev));
+    if (restoreFocus && wasEditorFocusedRef.current) {
+      editorRef.current?.focus();
+    }
+  }, []);
+
+  const handleCopySelection = useCallback(async () => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const model = editor.getModel();
+    const sel = editor.getSelection();
+    if (!model || !sel || sel.isEmpty()) return;
+    const text = model.getValueInRange(sel);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Clipboard write denied or unavailable
+    }
+    editor.focus();
+  }, []);
+
+  const handleCutSelection = useCallback(async () => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const model = editor.getModel();
+    const sel = editor.getSelection();
+    if (!model || !sel || sel.isEmpty()) return;
+    const text = model.getValueInRange(sel);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      editor.focus();
+      return;
+    }
+    editor.pushUndoStop();
+    editor.executeEdits('mctext-cut', [{ range: sel, text: '' }]);
+    editor.pushUndoStop();
+    editor.focus();
+  }, []);
+
+  const handlePasteSelection = useCallback(async () => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const model = editor.getModel();
+    if (!model) return;
+
+    const capturedSelection = capturedSelectionRef.current;
+
+    // Tier 1 — Clipboard API (must be the first await in the user-gesture chain)
+    let readSucceeded = false;
+    let text = '';
+    let readError: unknown = null;
+    try {
+      text = await navigator.clipboard.readText();
+      readSucceeded = true;
+    } catch (err) {
+      readError = err;
+      console.warn('[MCText Paste] readText failed:', err);
+    }
+
+    if (readSucceeded) {
+      if (typeof text !== 'string' || text.length === 0) {
+        // Empty clipboard — clean no-op with no error toast.
+        editor.focus();
+        return;
+      }
+
+      const activeModel = editor.getModel();
+      if (!activeModel) return;
+      const lineCount = activeModel.getLineCount();
+      const isCapturedValid =
+        capturedSelection !== null &&
+        capturedSelection.startLineNumber >= 1 &&
+        capturedSelection.startLineNumber <= lineCount &&
+        capturedSelection.endLineNumber >= 1 &&
+        capturedSelection.endLineNumber <= lineCount &&
+        capturedSelection.startColumn <=
+          activeModel.getLineMaxColumn(capturedSelection.startLineNumber) &&
+        capturedSelection.endColumn <=
+          activeModel.getLineMaxColumn(capturedSelection.endLineNumber);
+      const range = isCapturedValid ? capturedSelection : editor.getSelection();
+      if (!range) return;
+
+      editor.pushUndoStop();
+      editor.executeEdits('mctext-paste', [{ range, text }]);
+      editor.pushUndoStop();
+
+      const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      const lines = normalized.split('\n');
+      const endLine = range.startLineNumber + lines.length - 1;
+      const endCol =
+        lines.length === 1
+          ? range.startColumn + lines[0].length
+          : lines[lines.length - 1].length + 1;
+      const endSelection = new monaco.Selection(endLine, endCol, endLine, endCol);
+      editor.setSelection(endSelection);
+      editor.revealPositionInCenterIfOutsideViewport(new monaco.Position(endLine, endCol));
+      editor.focus();
+      return;
+    }
+
+    const readErrName = readError instanceof Error ? readError.name : '';
+    const readErrMessage = readError instanceof Error ? readError.message : String(readError ?? '');
+    const isPolicyBlocked = /permissions policy/i.test(readErrMessage);
+    const isPermissionDenied = readErrName === 'NotAllowedError' || isPolicyBlocked;
+
+    // Tier 2 — Monaco native paste action (only when readText was not blocked by
+    // permission/permissions-policy, because Monaco's BrowserClipboardService.readText()
+    // rejects asynchronously inside MultiCommand/executeCommand and would surface an
+    // unhandled NotAllowedError rejection).
+    if (!isPermissionDenied) {
+      editor.focus();
+      const action = editor.getAction('editor.action.clipboardPasteAction');
+      if (action) {
+        try {
+          const result = await action.run();
+          if (result !== undefined) {
+            return;
+          }
+        } catch (err) {
+          console.warn('[MCText Paste] native paste action failed:', err);
+        }
+      }
+
+      // Tier 2b — Command registry fallback (different code path from getAction)
+      const valueBeforeTrigger = editor.getModel()?.getValue() ?? '';
+      try {
+        editor.trigger('keyboard', 'editor.action.clipboardPasteAction', null);
+      } catch (err) {
+        console.warn('[MCText Paste] trigger paste failed:', err);
+      }
+      if ((editor.getModel()?.getValue() ?? '') !== valueBeforeTrigger) {
+        return;
+      }
+    }
+
+    // Tier 3 — Visible feedback instructing manual paste
+    editor.focus();
+    if (isPolicyBlocked) {
+      toast.warning(
+        `Clipboard paste is blocked by browser permissions policy. Press ${MOD_LABEL}+V to paste.`
+      );
+      return;
+    }
+
+    let permissionState: PermissionState | 'unsupported' = 'unsupported';
+    try {
+      const status = await navigator.permissions.query({
+        name: 'clipboard-read' as PermissionName,
+      });
+      permissionState = status.state;
+    } catch {
+      permissionState = 'unsupported';
+    }
+
+    if (permissionState === 'denied') {
+      toast.warning(
+        `Clipboard access is blocked for this site. Enable it in your browser's site settings, or use ${MOD_LABEL}+V.`
+      );
+    } else {
+      toast.warning(
+        `Paste blocked by browser clipboard permission. Allow clipboard access when prompted, or press ${MOD_LABEL}+V to paste.`
+      );
+    }
+  }, []);
+
+  const handleSelectAll = useCallback(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const model = editor.getModel();
+    if (model) {
+      editor.setSelection(model.getFullModelRange());
+      editor.focus();
+    }
+  }, []);
+
+  const handleContextMenu = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      if (!isInput && error) return;
+      const editor = editorRef.current;
+      if (!editor) return;
+      const hadTextFocus = editor.hasTextFocus();
+      const active = document.activeElement;
+      wasEditorFocusedRef.current = Boolean(
+        hadTextFocus || (active && editorContainerRef.current?.contains(active))
+      );
+      const model = editor.getModel();
+      const sel = editor.getSelection();
+      const capturedSelection = sel
+        ? new monaco.Selection(
+            sel.startLineNumber,
+            sel.startColumn,
+            sel.endLineNumber,
+            sel.endColumn
+          )
+        : null;
+      capturedSelectionRef.current = capturedSelection;
+      const hasSelection = Boolean(sel && model && !sel.isEmpty());
+      const selectionText = hasSelection && sel && model ? model.getValueInRange(sel) : '';
+      setContextMenu({
+        open: true,
+        x: e.clientX,
+        y: e.clientY,
+        hasSelection,
+        selection: capturedSelection,
+        selectionText,
+        hadTextFocus,
+      });
+    },
+    [isInput, error]
+  );
+
+  const contextMenuGroups = useMemo<EditorContextMenuGroup[]>(() => {
+    const canExclude = contextMenu.hasSelection && contextMenu.selectionText.trim().length > 0;
+    if (isInput) {
+      return [
+        [
+          {
+            label: 'Cut',
+            shortcut: `${MOD_LABEL}+X`,
+            disabled: !contextMenu.hasSelection,
+            onSelect: handleCutSelection,
+          },
+          {
+            label: 'Copy',
+            shortcut: `${MOD_LABEL}+C`,
+            disabled: !contextMenu.hasSelection,
+            onSelect: handleCopySelection,
+          },
+          {
+            label: 'Paste',
+            shortcut: `${MOD_LABEL}+V`,
+            onSelect: handlePasteSelection,
+          },
+        ],
+        [
+          {
+            label: 'Select All',
+            shortcut: `${MOD_LABEL}+A`,
+            onSelect: handleSelectAll,
+          },
+        ],
+        [
+          {
+            label: 'Exclude Highlighted String',
+            shortcut: `${MOD_LABEL}+Shift+E`,
+            disabled: !canExclude || !onQuickExclude,
+            onSelect: () => {
+              if (contextMenu.selectionText.trim().length > 0) {
+                onQuickExcludeRef.current?.(contextMenu.selectionText);
+              }
+              editorRef.current?.focus();
+            },
+          },
+        ],
+      ];
+    }
+
+    return [
+      [
+        {
+          label: 'Copy',
+          shortcut: `${MOD_LABEL}+C`,
+          disabled: !contextMenu.hasSelection,
+          onSelect: handleCopySelection,
+        },
+      ],
+      [
+        {
+          label: 'Select All',
+          shortcut: `${MOD_LABEL}+A`,
+          onSelect: handleSelectAll,
+        },
+      ],
+    ];
+  }, [
+    isInput,
+    contextMenu.hasSelection,
+    contextMenu.selectionText,
+    onQuickExclude,
+    handleCopySelection,
+    handleCutSelection,
+    handlePasteSelection,
+    handleSelectAll,
+  ]);
 
   useEffect(() => {
     const container = editorContainerRef.current;
@@ -197,6 +515,10 @@ export function EditorPanel({
     return () => {
       diffDecorationsRef.current?.clear();
       diffDecorationsRef.current = null;
+      for (const disposable of disposablesRef.current) {
+        disposable.dispose();
+      }
+      disposablesRef.current = [];
     };
   }, []);
 
@@ -204,42 +526,51 @@ export function EditorPanel({
     editorRef.current = editorInstance;
     setEditorReady(true);
 
-    editorInstance.onDidFocusEditorWidget(() => setIsFocused(true));
-    editorInstance.onDidBlurEditorWidget(() => setIsFocused(false));
-    editorInstance.onDidChangeCursorPosition((e) => {
-      setCursorPos({ line: e.position.lineNumber, column: e.position.column });
-    });
+    for (const disposable of disposablesRef.current) {
+      disposable.dispose();
+    }
+    disposablesRef.current = [
+      editorInstance.onDidFocusEditorWidget(() => setIsFocused(true)),
+      editorInstance.onDidBlurEditorWidget(() => setIsFocused(false)),
+      editorInstance.onDidChangeCursorPosition((e) => {
+        setCursorPos({ line: e.position.lineNumber, column: e.position.column });
+      }),
+      editorInstance.onDidScrollChange(() => closeContextMenu(false)),
+      editorInstance.onDidChangeModelContent(() => closeContextMenu(false)),
+      editorInstance.onDidLayoutChange(() => closeContextMenu(false)),
+    ];
 
     if (isInput) {
-      editorInstance.onDidChangeCursorSelection(() => {
-        const sel = editorInstance.getSelection();
-        const model = editorInstance.getModel();
-        if (sel && model && !sel.isEmpty() && sel.startLineNumber === sel.endLineNumber) {
-          const trimmed = model.getValueInRange(sel).trim();
-          if (trimmed.length > 0 && trimmed.length <= 120) {
-            setSelectedText(trimmed);
-            return;
+      disposablesRef.current.push(
+        editorInstance.onDidChangeCursorSelection(() => {
+          const sel = editorInstance.getSelection();
+          const model = editorInstance.getModel();
+          if (sel && model && !sel.isEmpty() && sel.startLineNumber === sel.endLineNumber) {
+            const trimmed = model.getValueInRange(sel).trim();
+            if (trimmed.length > 0 && trimmed.length <= 120) {
+              setSelectedText(trimmed);
+              return;
+            }
           }
-        }
-        setSelectedText('');
-      });
-
-      editorInstance.addAction({
-        id: 'mctext.quickExcludeSelection',
-        label: 'Exclude Selected Text',
-        keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyE],
-        run: (ed) => {
-          const sel = ed.getSelection();
-          const model = ed.getModel();
-          if (!sel || !model || sel.isEmpty() || sel.startLineNumber !== sel.endLineNumber) {
-            return;
-          }
-          const trimmed = model.getValueInRange(sel).trim();
-          if (trimmed.length > 0 && trimmed.length <= 120) {
-            onQuickExcludeRef.current?.(trimmed);
-          }
-        },
-      });
+          setSelectedText('');
+        }),
+        editorInstance.addAction({
+          id: 'mctext.quickExcludeSelection',
+          label: 'Exclude Selected Text',
+          keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyE],
+          run: (ed) => {
+            const sel = ed.getSelection();
+            const model = ed.getModel();
+            if (!sel || !model || sel.isEmpty() || sel.startLineNumber !== sel.endLineNumber) {
+              return;
+            }
+            const trimmed = model.getValueInRange(sel).trim();
+            if (trimmed.length > 0 && trimmed.length <= 120) {
+              onQuickExcludeRef.current?.(trimmed);
+            }
+          },
+        })
+      );
     }
 
     if ('fonts' in document && document.fonts) {
@@ -373,7 +704,7 @@ export function EditorPanel({
                         e.preventDefault();
                       }}
                       onClick={() => onQuickExclude(selectedText)}
-                      className="inline-flex h-6 max-w-[150px] items-center gap-1 rounded border border-lime-400/35 bg-lime-400/15 px-2 text-[11px] font-medium text-lime-300 transition-colors hover:bg-lime-400/20 cursor-pointer"
+                      className="inline-flex h-6 max-w-[150px] items-center gap-1 rounded-none border border-lime-400/35 bg-lime-400/15 px-2 text-[11px] font-medium text-lime-300 transition-colors hover:bg-lime-400/20 cursor-pointer"
                     >
                       <Ban className="h-3 w-3 shrink-0" />
                       <span className="truncate">Exclude &ldquo;{selectedText}&rdquo;</span>
@@ -434,7 +765,7 @@ export function EditorPanel({
                           : 'Show inline diff highlights'
                       }
                       aria-pressed={diffHighlights}
-                      className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors duration-150 cursor-pointer ${
+                      className={`inline-flex h-6 items-center gap-1 rounded-none px-2 text-[11px] font-medium transition-colors duration-150 cursor-pointer ${
                         diffHighlights
                           ? 'border border-lime-400/35 bg-lime-400/15 text-lime-300 hover:bg-lime-400/20'
                           : 'border border-zinc-800 bg-zinc-950/60 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100'
@@ -468,7 +799,7 @@ export function EditorPanel({
                       onClick={onTogglePreview}
                       aria-label={previewOpen ? 'Hide In-Game Preview' : 'Show In-Game Preview'}
                       aria-expanded={previewOpen}
-                      className={`inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors duration-150 cursor-pointer ${
+                      className={`inline-flex h-6 items-center gap-1 rounded-none px-2 text-[11px] font-medium transition-colors duration-150 cursor-pointer ${
                         previewOpen
                           ? 'border border-lime-400/35 bg-lime-400/15 text-lime-300 hover:bg-lime-400/20'
                           : 'border border-zinc-800 bg-zinc-950/60 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100'
@@ -495,7 +826,7 @@ export function EditorPanel({
                           : 'Enable synchronized scrolling'
                       }
                       aria-pressed={syncScroll}
-                      className={`inline-flex h-6 w-6 items-center justify-center rounded transition-all duration-150 active:scale-95 cursor-pointer ${
+                      className={`inline-flex h-6 w-6 items-center justify-center rounded-none transition-colors duration-150 cursor-pointer ${
                         syncScroll
                           ? 'bg-lime-400/15 text-lime-400 hover:bg-lime-400/25'
                           : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100'
@@ -532,9 +863,7 @@ export function EditorPanel({
             editorRef.current?.focus();
           }
         }}
-        onContextMenu={(e) => {
-          e.preventDefault();
-        }}
+        onContextMenu={handleContextMenu}
       >
         <div
           className={`h-full w-full ${
@@ -597,10 +926,10 @@ export function EditorPanel({
           <div
             role="alert"
             data-testid="parse-error-box"
-            className="mctext-fade-enter absolute inset-0 z-10 flex items-center justify-center bg-[#0e0e11] p-6"
+            className="absolute inset-0 z-10 flex items-center justify-center bg-[#0e0e11] p-6"
           >
-            <div className="w-full max-w-md rounded-lg border border-zinc-800 bg-zinc-900 p-6 text-center shadow-2xl shadow-black/50">
-              <div className="mx-auto mb-3.5 flex h-10 w-10 items-center justify-center rounded-full border border-red-500/25 bg-red-500/10">
+            <div className="w-full max-w-md rounded-none border border-zinc-800 bg-zinc-900 p-6 text-center shadow-2xl shadow-black/50">
+              <div className="mx-auto mb-3.5 flex h-10 w-10 items-center justify-center rounded-none border border-red-500/25 bg-red-500/10">
                 <AlertCircle className="h-5 w-5 text-red-400" />
               </div>
               <h2 className="text-sm font-semibold tracking-tight text-zinc-100">
@@ -618,7 +947,7 @@ export function EditorPanel({
 
         {/* Subtle empty state placeholder overlay on Input */}
         {isInput && value.length === 0 && (
-          <div className="mctext-fade-enter pointer-events-none absolute inset-x-0 top-12 left-14 pr-6 text-xs leading-relaxed text-zinc-400/75">
+          <div className="pointer-events-none absolute inset-x-0 top-12 left-14 pr-6 text-xs leading-relaxed text-zinc-400/75">
             Paste or type your Minecraft configuration or text file here, or drag and drop a{' '}
             <span className="font-mono text-zinc-300">.json</span>,{' '}
             <span className="font-mono text-zinc-300">.yaml</span>,{' '}
@@ -630,7 +959,7 @@ export function EditorPanel({
 
         {/* Subtle empty state hint on Output */}
         {!isInput && value.length === 0 && !error && (
-          <div className="mctext-fade-enter pointer-events-none absolute inset-x-0 top-12 left-14 pr-6 text-xs leading-relaxed text-zinc-500">
+          <div className="pointer-events-none absolute inset-x-0 top-12 left-14 pr-6 text-xs leading-relaxed text-zinc-500">
             {format === 'txt'
               ? 'Converted plaintext output will appear here. Color codes, placeholders, hex values, and exclusions stay untouched.'
               : 'Converted configuration output will appear here. Keys, comments, color codes, placeholders, and non-string values stay untouched.'}
@@ -639,7 +968,7 @@ export function EditorPanel({
 
         {/* Drag-and-drop overlay on Input */}
         {isInput && isDragging && (
-          <div className="mctext-fade-enter pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-lime-400 bg-zinc-950/90 text-center backdrop-blur-[1px]">
+          <div className="pointer-events-none absolute inset-2 z-20 flex flex-col items-center justify-center gap-2 rounded-none border-2 border-dashed border-lime-400 bg-zinc-950/90 text-center backdrop-blur-[1px]">
             <Upload className="h-6 w-6 text-lime-400" />
             <p className="text-sm font-medium text-zinc-100">Drop file to import</p>
             <p className="text-xs text-zinc-400">
@@ -671,6 +1000,13 @@ export function EditorPanel({
           {lineCount} {lineCount === 1 ? 'line' : 'lines'} · {value.length.toLocaleString()} chars
         </span>
       </div>
+      <EditorContextMenu
+        open={contextMenu.open}
+        x={contextMenu.x}
+        y={contextMenu.y}
+        groups={contextMenuGroups}
+        onClose={closeContextMenu}
+      />
     </section>
   );
 }

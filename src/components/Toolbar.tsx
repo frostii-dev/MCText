@@ -141,14 +141,14 @@ export function Toolbar({
   }, []);
 
   return (
-    <header className="shrink-0 border-b border-zinc-800 bg-zinc-900 px-2 py-2">
-      <div className="flex flex-wrap items-center justify-between gap-1">
-        {/* Left group: brand mark + primary actions + rules + exclusions + paths + presets + extension */}
-        <div className="flex flex-wrap items-center gap-1">
+    <header className="flex min-h-[var(--toolbar-height)] shrink-0 items-center border-b border-zinc-800 bg-zinc-900 px-2 py-1.5 lg:h-[var(--toolbar-height)] lg:py-0">
+      <div className="flex w-full flex-wrap items-center justify-between gap-1.5 lg:flex-nowrap">
+        {/* Left groups: brand mark + File group + Rules group + Format selector */}
+        <div className="flex flex-wrap items-center gap-1.5 lg:flex-nowrap">
           <Tooltip>
             <TooltipTrigger asChild>
-              <div className="mr-0.5 flex items-center gap-1.5 select-none whitespace-nowrap shrink-0">
-                <MCTextLogo className="h-7 w-7 shrink-0 transition-transform duration-150 hover:scale-[1.03]" />
+              <div className="flex h-[var(--toolbar-control-height)] shrink-0 select-none items-center gap-1.5 pr-1 whitespace-nowrap">
+                <MCTextLogo className="h-7 w-7 shrink-0" />
                 <span className="text-sm font-semibold tracking-tight text-zinc-100">
                   MC Text
                 </span>
@@ -157,110 +157,133 @@ export function Toolbar({
             <TooltipContent>MCText — Minecraft Config Text Converter</TooltipContent>
           </Tooltip>
 
-          <div className="hidden h-5 w-px bg-zinc-800 sm:block" aria-hidden="true" />
+          {/* File group: [ Copy | Download | Clear ] */}
+          <div
+            role="group"
+            aria-label="File actions"
+            className="inline-flex h-[var(--toolbar-control-height)] items-stretch rounded-none border border-zinc-800 bg-zinc-950/80"
+          >
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onCopyOutput}
+                  disabled={!hasOutput}
+                  aria-label="Copy Output"
+                  className="h-full rounded-none border-0 bg-transparent px-2 text-xs text-zinc-200 shadow-none hover:bg-zinc-800/80 hover:text-zinc-100 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>Copy</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Copy converted output to clipboard</TooltipContent>
+            </Tooltip>
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={onCopyOutput}
-                disabled={!hasOutput}
-                aria-label="Copy Output"
-                className="px-1.5"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                <span>Copy</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Copy converted output to clipboard</TooltipContent>
-          </Tooltip>
+            <div className="w-px shrink-0 bg-divider" aria-hidden="true" />
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={onDownload}
-                disabled={!hasOutput}
-                aria-label="Download"
-                className="px-1.5"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>Download</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Download converted file ({extension})</TooltipContent>
-          </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onDownload}
+                  disabled={!hasOutput}
+                  aria-label="Download"
+                  className="h-full rounded-none border-0 bg-transparent px-2 text-xs text-zinc-200 shadow-none hover:bg-zinc-800/80 hover:text-zinc-100 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Download</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Download converted file ({extension})</TooltipContent>
+            </Tooltip>
 
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={onRequestClear}
-                disabled={!hasInput && !hasOutput}
-                aria-label="Clear"
-                className="px-1.5 text-zinc-400 hover:text-red-300 hover:bg-red-950/50"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Clear</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Clear both editors</TooltipContent>
-          </Tooltip>
+            <div className="w-px shrink-0 bg-divider" aria-hidden="true" />
 
-          <div className="hidden h-5 w-px bg-zinc-800 lg:block" aria-hidden="true" />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onRequestClear}
+                  disabled={!hasInput && !hasOutput}
+                  aria-label="Clear"
+                  className="h-full rounded-none border-0 bg-transparent px-2 text-xs text-zinc-400 shadow-none hover:bg-red-950/50 hover:text-red-300 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Clear</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Clear both editors</TooltipContent>
+            </Tooltip>
+          </div>
 
-          <ConversionRules
-            open={activeMenu === 'conversionRules'}
-            onOpenChange={(nextOpen) => handleMenuOpenChange('conversionRules', nextOpen)}
-            rules={rules}
-            mode={mode}
-            onToggleRule={onToggleRule}
-            onEnableAll={onEnableAllRules}
-            onDisableAll={onDisableAllRules}
-            onModeChange={onModeChange}
-          />
+          {/* Rules group: [ Rules | Excluded Strings | Key Paths | Presets ] */}
+          <div
+            role="group"
+            aria-label="Conversion rules and filters"
+            className="inline-flex h-[var(--toolbar-control-height)] items-stretch rounded-none border border-zinc-800 bg-zinc-950/80"
+          >
+            <ConversionRules
+              open={activeMenu === 'conversionRules'}
+              onOpenChange={(nextOpen) => handleMenuOpenChange('conversionRules', nextOpen)}
+              rules={rules}
+              mode={mode}
+              onToggleRule={onToggleRule}
+              onEnableAll={onEnableAllRules}
+              onDisableAll={onDisableAllRules}
+              onModeChange={onModeChange}
+            />
 
-          <ExcludedStringsPopover
-            open={activeMenu === 'excludedStrings'}
-            onOpenChange={(nextOpen) => handleMenuOpenChange('excludedStrings', nextOpen)}
-            exclusions={exclusions}
-            onAddExclusion={onAddExclusion}
-            onUpdateExclusion={onUpdateExclusion}
-            onRemoveExclusion={onRemoveExclusion}
-            onClearExclusions={onClearExclusions}
-          />
+            <div className="w-px shrink-0 bg-divider" aria-hidden="true" />
 
-          <KeyPathsPopover
-            open={activeMenu === 'keyPaths'}
-            onOpenChange={(nextOpen) => handleMenuOpenChange('keyPaths', nextOpen)}
-            keyPathFilter={keyPathFilter}
-            availableKeyPaths={availableKeyPaths}
-            onModeChange={onKeyPathModeChange}
-            onAddRule={onAddKeyPathRule}
-            onUpdateRule={onUpdateKeyPathRule}
-            onRemoveRule={onRemoveKeyPathRule}
-            onClearRules={onClearKeyPathRules}
-            fieldNameExclusions={fieldNameExclusions}
-            onAddFieldNameExclusion={onAddFieldNameExclusion}
-            onUpdateFieldNameExclusion={onUpdateFieldNameExclusion}
-            onRemoveFieldNameExclusion={onRemoveFieldNameExclusion}
-            onClearFieldNameExclusions={onClearFieldNameExclusions}
-          />
+            <ExcludedStringsPopover
+              open={activeMenu === 'excludedStrings'}
+              onOpenChange={(nextOpen) => handleMenuOpenChange('excludedStrings', nextOpen)}
+              exclusions={exclusions}
+              onAddExclusion={onAddExclusion}
+              onUpdateExclusion={onUpdateExclusion}
+              onRemoveExclusion={onRemoveExclusion}
+              onClearExclusions={onClearExclusions}
+            />
 
-          <PresetsPopover
-            open={activeMenu === 'presets'}
-            onOpenChange={(nextOpen) => handleMenuOpenChange('presets', nextOpen)}
-            presets={presets}
-            activePresetId={activePresetId}
-            isPresetModified={isPresetModified}
-            onApplyPreset={onApplyPreset}
-            onSavePreset={onSavePreset}
-            onUpdateCustomPreset={onUpdateCustomPreset}
-            onDeleteCustomPreset={onDeleteCustomPreset}
-          />
+            <div className="w-px shrink-0 bg-divider" aria-hidden="true" />
+
+            <KeyPathsPopover
+              open={activeMenu === 'keyPaths'}
+              onOpenChange={(nextOpen) => handleMenuOpenChange('keyPaths', nextOpen)}
+              keyPathFilter={keyPathFilter}
+              availableKeyPaths={availableKeyPaths}
+              onModeChange={onKeyPathModeChange}
+              onAddRule={onAddKeyPathRule}
+              onUpdateRule={onUpdateKeyPathRule}
+              onRemoveRule={onRemoveKeyPathRule}
+              onClearRules={onClearKeyPathRules}
+              fieldNameExclusions={fieldNameExclusions}
+              onAddFieldNameExclusion={onAddFieldNameExclusion}
+              onUpdateFieldNameExclusion={onUpdateFieldNameExclusion}
+              onRemoveFieldNameExclusion={onRemoveFieldNameExclusion}
+              onClearFieldNameExclusions={onClearFieldNameExclusions}
+            />
+
+            <div className="w-px shrink-0 bg-divider" aria-hidden="true" />
+
+            <PresetsPopover
+              open={activeMenu === 'presets'}
+              onOpenChange={(nextOpen) => handleMenuOpenChange('presets', nextOpen)}
+              presets={presets}
+              activePresetId={activePresetId}
+              isPresetModified={isPresetModified}
+              onApplyPreset={onApplyPreset}
+              onSavePreset={onSavePreset}
+              onUpdateCustomPreset={onUpdateCustomPreset}
+              onDeleteCustomPreset={onDeleteCustomPreset}
+            />
+          </div>
 
           <FileExtensionSelector
             open={activeMenu === 'fileExtension'}
@@ -270,7 +293,7 @@ export function Toolbar({
           />
         </div>
 
-        {/* Right group: convert + auto convert, wrap text, font size */}
+        {/* Right group: [ Convert | Auto Convert | Wrap | Font Size ] */}
         <EditorControls
           autoConvert={autoConvert}
           onAutoConvertChange={onAutoConvertChange}

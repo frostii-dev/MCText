@@ -44,8 +44,9 @@ export function ConversionRules({
     <DropdownMenu open={open} onOpenChange={onOpenChange} modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
-          variant="secondary"
-          className="gap-1.5 px-1.5"
+          variant="ghost"
+          size="sm"
+          className="h-full gap-1.5 rounded-none border-0 bg-transparent px-2 text-xs text-zinc-200 shadow-none hover:bg-zinc-800/80 hover:text-zinc-100 data-[state=open]:bg-zinc-800 focus-visible:z-10 focus-visible:ring-inset focus-visible:ring-offset-0"
           aria-label={`Conversion Rules (${enabledCount} of ${totalCount} active)`}
         >
           <ShieldCheck className="h-3.5 w-3.5 text-lime-400" />
@@ -64,7 +65,7 @@ export function ConversionRules({
           <DropdownMenuLabel className="px-1 py-0.5 text-[11px] font-semibold text-muted-foreground">
             Transform mode
           </DropdownMenuLabel>
-          <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-md bg-zinc-950 p-1 border border-zinc-800">
+          <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-none bg-zinc-950 p-1 border border-zinc-800">
             {TRANSFORM_MODES.map((item) => {
               const active = item.value === mode;
               return (
@@ -72,7 +73,7 @@ export function ConversionRules({
                   key={item.value}
                   type="button"
                   onClick={() => onModeChange(item.value)}
-                  className={`flex items-center justify-between rounded px-2 py-1.5 text-left text-xs transition-all duration-150 active:scale-[0.98] cursor-pointer ${
+                  className={`flex items-center justify-between rounded-none px-2 py-1.5 text-left text-xs transition-colors duration-150 cursor-pointer ${
                     active
                       ? 'bg-lime-400/15 text-lime-300 font-medium border border-lime-400/30'
                       : 'text-zinc-400 border border-transparent hover:bg-zinc-800/80 hover:text-zinc-100'
@@ -119,7 +120,7 @@ export function ConversionRules({
             return (
               <div
                 key={rule.key}
-                className="flex items-start justify-between gap-3 rounded-md px-2 py-2 transition-colors duration-150 hover:bg-zinc-800/60"
+                className="flex items-start justify-between gap-3 rounded-none px-2 py-2 transition-colors duration-150 hover:bg-zinc-800/60"
               >
                 <label htmlFor={switchId} className="min-w-0 flex-1 cursor-pointer select-none">
                   <div className="flex items-center gap-1.5">
